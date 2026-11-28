@@ -14,6 +14,11 @@ import {
   TrustBar,
 } from "@/components/marketplace";
 import type { Product } from "@/data/products";
+import {
+  computeCatalogImpact,
+  formatImpactMoney,
+  formatWasteKg,
+} from "@/lib/impact";
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -53,6 +58,15 @@ export default function Home() {
 
   const featuredProducts = products.slice(0, 4);
   const flashProducts = products;
+  const catalogImpact = computeCatalogImpact(
+    products.map((product) => ({
+      remainingStock: product.remainingStock,
+      originalPrice: product.originalPrice,
+      currentPrice: product.currentPrice,
+      category: product.category,
+      expiryDate: product.expiry_date ?? product.expiryDate ?? null,
+    })),
+  );
 
   return (
     <main>
@@ -86,7 +100,28 @@ export default function Home() {
         )}
       </section>
       <FlashDeals products={flashProducts} />
-      <section className="impact-section container"><div><Badge tone="mint"><Icon name="leaf" size={15} /> The Clear Cut impact</Badge><h2>Small choices.<br /><em>Real impact.</em></h2><p>Every purchase keeps great products in use and helps sellers recover value. Your basket makes a difference.</p><Link className="text-link" href="/account/impact">See your impact <Icon name="arrow" size={16} /></Link></div><div className="impact-stats"><div><strong>12,480</strong><span>products rescued</span></div><div><strong>৳2.4m</strong><span>saved by shoppers</span></div><div><strong>8.6t</strong><span>from landfill</span></div></div></section>
+      <section className="impact-section container">
+        <div>
+          <Badge tone="mint"><Icon name="leaf" size={15} /> The Clear Cut impact</Badge>
+          <h2>Small choices.<br /><em>Real impact.</em></h2>
+          <p>Every purchase keeps great products in use and helps sellers recover value. Your basket makes a difference.</p>
+          <Link className="text-link" href="/account/impact">See your impact <Icon name="arrow" size={16} /></Link>
+        </div>
+        <div className="impact-stats">
+          <div>
+            <strong>{catalogImpact.itemsRescued.toLocaleString("en-BD")}</strong>
+            <span>units listed to rescue</span>
+          </div>
+          <div>
+            <strong>{formatImpactMoney(catalogImpact.moneySaved)}</strong>
+            <span>potential shopper savings</span>
+          </div>
+          <div>
+            <strong>{formatWasteKg(catalogImpact.wasteKg)}</strong>
+            <span>near-expiry waste at stake</span>
+          </div>
+        </div>
+      </section>
       <SellerCta />
       <SiteFooter />
     </main>

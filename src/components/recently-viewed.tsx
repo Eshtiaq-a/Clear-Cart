@@ -1,21 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getRecentlyViewed } from "@/lib/demo-commerce";
-import { productRepository } from "@/lib/products";
+import type { Product } from "@/data/products";
 import { ProductCard, SectionHeading } from "./marketplace";
 
 export function RecentlyViewed({ currentId }: { currentId: string }) {
-  const [ids] = useState(() => getRecentlyViewed());
-  const products = ids.filter((id) => id !== currentId).flatMap((id) => {
-    const product = productRepository.getProductById(id);
-    return product ? [product] : [];
-  }).slice(0, 4);
+  const [products, setProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const ids = getRecentlyViewed().filter((id) => id !== currentId).slice(0, 4);
+    if (!ids.length) {
+      setProducts([]);
+      return;
+    }
+
+    async function load() {
+      try {
+        const response = await fetch("/api/products");
+        if (!response.ok) return;
+        const catalog = await response.json() as Product[];
+        const byId = new Map(catalog.map((product) => [product.id, product]));
+
+        await Promise.all(
+          ids.filter((id) => !byId.has(id)).map(async (id) => {
+            try {
+              const detail = await fetch(`/api/products/${id}`);
+              if (!detail.ok) return;
+              const product = await detail.json() as Product;
+              byId.set(product.id, product);
+            } catch {
+              // Skip unresolved ids.
+            }
+          }),
+        );
+
+        if (!active) return;
+        setProducts(ids.flatMap((id) => {
+          const product = byId.get(id);
+          return product ? [product] : [];
+        }));
+      } catch (error) {
+        console.error("Recently viewed load error:", error);
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [currentId]);
+
   if (!products.length) return null;
+
   return (
     <section className="container recently-viewed">
       <SectionHeading eyebrow="Your browsing" title="Recently viewed" action="View all" href="/search" />
-      <div className="product-grid">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+      <div className="product-grid">
+        {products.map((product) => <ProductCard key={product.id} product={product} />)}
+      </div>
     </section>
   );
 }

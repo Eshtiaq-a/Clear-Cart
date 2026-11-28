@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { getCart, setCart, type CartItem } from "@/lib/demo-commerce";
 import type { Product } from "@/data/products";
+import { mapProductRow } from "@/lib/map-product";
 
 type CartContextValue = {
   items: CartItem[];
@@ -45,45 +46,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
           quantity: number;
           products: {
             id: string;
-            name: string;
-            description: string;
-            category: Product["category"];
-            original_price: number;
-            discounted_price: number;
-            stock: number;
-            image_url: string;
-            created_at: string;
-          };
+            name: string | null;
+            description?: string | null;
+            category: string | null;
+            original_price: number | null;
+            discounted_price: number | null;
+            stock: number | null;
+            image_url: string | null;
+            expiry_date?: string | null;
+            demand_level?: "low" | "medium" | "high" | null;
+            price_floor?: number | null;
+            created_at?: string | null;
+          } | null;
         }>;
         if (!active) return;
         const serverItems: CartItem[] = rows.flatMap((row) => {
           const source = row.products;
           if (!source) return [];
-          const originalPrice = Number(source.original_price ?? 0);
-          const currentPrice = Number(source.discounted_price ?? source.original_price ?? 0);
-          const stock = Number(source.stock ?? 0);
+          const product = mapProductRow(source);
           return [{
-            id: source.id,
+            id: product.id,
             cartItemId: row.id,
             quantity: Number(row.quantity),
-            product: {
-              id: source.id,
-              name: source.name ?? "Unnamed product",
-              description: source.description ?? "",
-              category: source.category,
-              originalPrice,
-              currentPrice,
-              discountPercentage: originalPrice > 0
-                ? Math.max(0, Math.round(((originalPrice - currentPrice) / originalPrice) * 100))
-                : 0,
-              image: source.image_url ?? "",
-              brand: "LastCall seller",
-              featured: true,
-              remainingStock: stock,
-              status: stock > 0 ? "active" : "sold-out",
-              keywords: [],
-              createdAt: source.created_at,
-            },
+            product,
           }];
         });
         setItems(serverItems);

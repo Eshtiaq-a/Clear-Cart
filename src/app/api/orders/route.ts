@@ -21,9 +21,12 @@ export async function GET() {
           product_id,
           quantity,
           price,
+          original_price,
           products (
             name,
-            image_url
+            image_url,
+            original_price,
+            category
           )
         )
       `)
@@ -31,8 +34,36 @@ export async function GET() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Orders fetch error:", error);
-      return NextResponse.json({ error: "Unable to load orders" }, { status: 500 });
+      // Fallback when original_price column is not migrated yet.
+      console.error("Orders fetch error (with original_price):", error);
+      const fallback = await supabase
+        .from("orders")
+        .select(`
+          id,
+          total,
+          status,
+          created_at,
+          order_items (
+            id,
+            product_id,
+            quantity,
+            price,
+            products (
+              name,
+              image_url,
+              original_price,
+              category
+            )
+          )
+        `)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (fallback.error) {
+        console.error("Orders fetch error:", fallback.error);
+        return NextResponse.json({ error: "Unable to load orders" }, { status: 500 });
+      }
+      return NextResponse.json(fallback.data ?? []);
     }
 
     return NextResponse.json(data ?? []);

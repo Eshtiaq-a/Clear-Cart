@@ -266,6 +266,8 @@ input:focus-visible {
   .product-specifications { padding: 40px 0 50px; }.product-specifications dl div { grid-template-columns: 130px 1fr; }.breadcrumbs { margin-top: -15px; }.gallery-nav { height: 40px; top: calc(50% - 20px); width: 40px; }.sold-out-actions { margin-top: 4px; }.recently-viewed { padding-bottom: 60px; }
 }
 
+.checkout-line-blocked span { color: var(--coral); font-weight: 700; }
+
 /* Expiry countdown — Gap 1 */
 .expiry-countdown {
   align-items: center;
