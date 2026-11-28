@@ -255,9 +255,10 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (!result.error && result.data) {
+        const row = result.data as Record<string, unknown>;
         created = {
-          ...result.data,
-          stock_unit: (result.data as { stock_unit?: string }).stock_unit ?? stockUnit,
+          ...row,
+          stock_unit: (typeof row.stock_unit === "string" ? row.stock_unit : null) ?? stockUnit,
         };
         break;
       }
