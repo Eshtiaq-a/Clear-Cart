@@ -202,13 +202,6 @@ export async function POST(request: NextRequest) {
       price_floor: priceFloor,
     };
 
-    const selectFull =
-      "id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at";
-    const selectLegacy =
-      "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at";
-    const selectMinimal =
-      "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, created_at";
-
     // Try richest payload first, then fall back for older schemas.
     const attempts: Array<Record<string, unknown>> = [
       fullPayload,
@@ -242,20 +235,14 @@ export async function POST(request: NextRequest) {
     let created: Record<string, unknown> | null = null;
 
     for (const payload of attempts) {
-      const selectColumns = "stock_unit" in payload
-        ? selectFull
-        : "expiry_date" in payload
-          ? selectLegacy
-          : selectMinimal;
-
       const result = await supabase
         .from("products")
         .insert(payload)
-        .select(selectColumns)
+        .select("*")
         .single();
 
       if (!result.error && result.data) {
-        const row = result.data as Record<string, unknown>;
+        const row = result.data as unknown as Record<string, unknown>;
         created = {
           ...row,
           stock_unit: (typeof row.stock_unit === "string" ? row.stock_unit : null) ?? stockUnit,
