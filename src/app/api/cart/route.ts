@@ -23,6 +23,7 @@ export async function GET() {
           original_price,
           discounted_price,
           stock,
+          stock_unit,
           image_url,
           expiry_date,
           demand_level,

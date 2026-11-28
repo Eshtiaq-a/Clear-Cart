@@ -18,6 +18,7 @@ export type ProductCategory =
 
 export type ProductStatus = "active" | "sold-out";
 export type DemandLevel = "low" | "medium" | "high";
+export type StockUnit = "piece" | "kg";
 
 export interface ProductSpecification {
   label: string;
@@ -45,6 +46,8 @@ export interface Product {
   dealUrl?: string;
   featured: boolean;
   remainingStock: number;
+  stockUnit?: StockUnit;
+  stock_unit?: StockUnit | null;
   expiryDate?: string;
   expiry_date?: string | null;
   demand_level?: DemandLevel | null;

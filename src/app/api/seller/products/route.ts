@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateEmbedding, productEmbeddingText } from "@/lib/embeddings";
+import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
 const EMBEDDING_TIMEOUT_MS = 8_000;
 
@@ -36,13 +37,23 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("products")
-      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at")
+      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
       .eq("seller_id", user.id)
       .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Seller products fetch error:", error);
-      return NextResponse.json({ error: "Unable to load seller products" }, { status: 500 });
+      const fallback = await supabase
+        .from("products")
+        .select("id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at")
+        .eq("seller_id", user.id)
+        .order("created_at", { ascending: false });
+      if (fallback.error) {
+        return NextResponse.json({ error: "Unable to load seller products" }, { status: 500 });
+      }
+      return NextResponse.json(
+        (fallback.data ?? []).map((row) => ({ ...row, stock_unit: "piece" })),
+      );
     }
 
     return NextResponse.json(data ?? []);
@@ -84,6 +95,7 @@ export async function POST(request: NextRequest) {
       original_price,
       discounted_price,
       stock,
+      stock_unit,
       image_url,
       expiry_date,
       demand_level,
@@ -114,6 +126,7 @@ export async function POST(request: NextRequest) {
     const originalPrice = Number(original_price);
     const discountedPrice = Number(discounted_price);
     const stockValue = Number(stock);
+    const stockUnit = normalizeStockUnit(stock_unit);
     const priceFloor = price_floor === "" || price_floor === undefined || price_floor === null
       ? null
       : Number(price_floor);
@@ -128,16 +141,18 @@ export async function POST(request: NextRequest) {
     if (
       !Number.isFinite(originalPrice)
       || !Number.isFinite(discountedPrice)
-      || !Number.isFinite(stockValue)
-      || !Number.isInteger(stockValue)
       || originalPrice <= 0
       || discountedPrice < 0
       || discountedPrice > originalPrice
-      || stockValue < 0
+      || !isValidStockQuantity(stockValue, stockUnit)
       || (priceFloor !== null && (!Number.isFinite(priceFloor) || priceFloor < 0))
     ) {
       return NextResponse.json(
-        { error: "Enter valid prices and a non-negative whole-number stock" },
+        {
+          error: stockUnit === "kg"
+            ? "Enter valid prices and stock in kg (up to 2 decimal places)"
+            : "Enter valid prices and a non-negative whole-number stock in pieces",
+        },
         { status: 400 },
       );
     }
@@ -150,6 +165,7 @@ export async function POST(request: NextRequest) {
       original_price: originalPrice,
       discounted_price: discountedPrice,
       stock: stockValue,
+      stock_unit: stockUnit,
       image_url: image_url.trim(),
       expiry_date: expiryDate,
       demand_level: demandLevel,
@@ -157,14 +173,32 @@ export async function POST(request: NextRequest) {
     };
 
     const selectColumns =
-      "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at";
+      "id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at";
 
     // Create the product first so the Add button never hangs on model download.
-    const insertResult = await supabase
+    let insertResult = await supabase
       .from("products")
       .insert(basePayload)
       .select(selectColumns)
       .single();
+
+    // Older DBs without stock_unit still accept the create.
+    if (insertResult.error && /stock_unit/i.test(insertResult.error.message || "")) {
+      const { stock_unit: _ignored, ...legacyPayload } = basePayload;
+      insertResult = await supabase
+        .from("products")
+        .insert(legacyPayload)
+        .select(
+          "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at",
+        )
+        .single();
+      if (!insertResult.error && insertResult.data) {
+        insertResult = {
+          ...insertResult,
+          data: { ...insertResult.data, stock_unit: stockUnit },
+        };
+      }
+    }
 
     if (insertResult.error) {
       console.error("Seller product create error:", insertResult.error);

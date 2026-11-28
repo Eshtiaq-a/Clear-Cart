@@ -1,4 +1,5 @@
 import type { Product } from "@/data/products";
+import { normalizeStockUnit } from "@/lib/stock-unit";
 
 export type ProductRow = {
   id: string;
@@ -8,6 +9,7 @@ export type ProductRow = {
   original_price: number | null;
   discounted_price: number | null;
   stock: number | null;
+  stock_unit?: string | null;
   image_url: string | null;
   expiry_date?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
@@ -28,6 +30,7 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
   const originalPrice = Number(row.original_price ?? 0);
   const currentPrice = Number(row.discounted_price ?? row.original_price ?? 0);
   const stock = Math.max(0, Number(row.stock ?? 0));
+  const stockUnit = normalizeStockUnit(row.stock_unit);
   const expired = Boolean(row.expiry_date && row.expiry_date < todayKey(now));
 
   return {
@@ -44,6 +47,8 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
     brand: "LastCall seller",
     featured: true,
     remainingStock: stock,
+    stockUnit,
+    stock_unit: stockUnit,
     status: stock > 0 && !expired ? "active" : "sold-out",
     keywords: [],
     createdAt: row.created_at ?? new Date().toISOString(),

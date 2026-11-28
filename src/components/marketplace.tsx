@@ -11,6 +11,7 @@ import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -47,12 +48,13 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
     }
     window.setTimeout(() => setIsAdding(false), 350);
   }
-  const stockLabel =
-    product.status === "sold-out"
-      ? "Sold out"
-      : product.remainingStock <= 5
-        ? `Only ${product.remainingStock} left`
-        : `${product.remainingStock} available`;
+  const stockUnit = normalizeStockUnit(product.stock_unit ?? product.stockUnit);
+  const stockLabel = formatStockAvailability(
+    product.remainingStock,
+    stockUnit,
+    product.status,
+  );
+  const lowStockThreshold = stockUnit === "kg" ? 2 : 5;
 
   return (
     <Card className="product-card">
@@ -83,7 +85,7 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
           <span className="original-price">{productRepository.formatPrice(product.originalPrice)}</span>
         </div>
         <div className="product-foot">
-          <span className={product.remainingStock <= 5 ? "stock-urgent" : ""}>{stockLabel}</span>
+          <span className={product.remainingStock <= lowStockThreshold ? "stock-urgent" : ""}>{stockLabel}</span>
           <ExpiryCountdown
             expiryDate={product.expiry_date ?? product.expiryDate}
             compact

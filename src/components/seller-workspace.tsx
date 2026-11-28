@@ -10,6 +10,12 @@ import {
   assessSellerProductRisk,
   urgencyLabel,
 } from "@/lib/seller-risk";
+import {
+  formatStockAmount,
+  isValidStockQuantity,
+  normalizeStockUnit,
+  type StockUnit,
+} from "@/lib/stock-unit";
 
 type SellerProduct = {
   id: string;
@@ -19,6 +25,7 @@ type SellerProduct = {
   original_price: number;
   discounted_price: number;
   stock: number;
+  stock_unit?: StockUnit | null;
   image_url: string;
   expiry_date?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
@@ -45,6 +52,7 @@ export function SellerWorkspace({
     original_price: "",
     discounted_price: "",
     stock: "",
+    stock_unit: "piece" as StockUnit,
     image_url: "",
     expiry_date: "",
     demand_level: "medium",
@@ -98,6 +106,7 @@ export function SellerWorkspace({
       const originalPrice = Number(form.original_price);
       const discountedPrice = Number(form.discounted_price);
       const stockValue = Number(form.stock);
+      const stockUnit = normalizeStockUnit(form.stock_unit);
       const priceFloor = Number(form.price_floor);
 
       if (
@@ -108,17 +117,17 @@ export function SellerWorkspace({
         || !form.expiry_date
         || !Number.isFinite(originalPrice)
         || !Number.isFinite(discountedPrice)
-        || !Number.isFinite(stockValue)
-        || !Number.isInteger(stockValue)
         || !Number.isFinite(priceFloor)
         || originalPrice <= 0
         || discountedPrice < 0
         || discountedPrice > originalPrice
-        || stockValue < 0
+        || !isValidStockQuantity(stockValue, stockUnit)
         || priceFloor < 0
       ) {
         throw new Error(
-          "Check required fields: prices must be valid, discounted price cannot exceed original, and stock must be a whole number.",
+          stockUnit === "kg"
+            ? "Check required fields: stock in kg can use up to 2 decimal places, and discounted price cannot exceed original."
+            : "Check required fields: stock in pieces must be a whole number, and discounted price cannot exceed original.",
         );
       }
 
@@ -135,6 +144,7 @@ export function SellerWorkspace({
           original_price: originalPrice,
           discounted_price: discountedPrice,
           stock: stockValue,
+          stock_unit: stockUnit,
           price_floor: priceFloor,
         }),
       });
@@ -149,6 +159,7 @@ export function SellerWorkspace({
         original_price: "",
         discounted_price: "",
         stock: "",
+        stock_unit: "piece",
         image_url: "",
         expiry_date: "",
         demand_level: "medium",
@@ -351,7 +362,28 @@ export function SellerWorkspace({
                 )}
               </div>
             )}
-            <label>Stock<input required type="number" min="0" step="1" value={form.stock} onChange={(event) => updateField("stock", event.target.value)} /></label>
+            <label className="seller-stock-field">
+              Stock
+              <div className="seller-stock-controls">
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step={form.stock_unit === "kg" ? "0.01" : "1"}
+                  value={form.stock}
+                  onChange={(event) => updateField("stock", event.target.value)}
+                  placeholder={form.stock_unit === "kg" ? "e.g. 2.5" : "e.g. 12"}
+                />
+                <select
+                  aria-label="Stock unit"
+                  value={form.stock_unit}
+                  onChange={(event) => updateField("stock_unit", event.target.value)}
+                >
+                  <option value="piece">Pieces</option>
+                  <option value="kg">Kg</option>
+                </select>
+              </div>
+            </label>
             <label>Expiry date<input required type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} /></label>
             <label>
               Demand level
@@ -400,7 +432,12 @@ export function SellerWorkspace({
                     </div>
                     <div className="seller-product-stock">
                       <span>Stock</span>
-                      <strong>{product.stock}</strong>
+                      <strong>
+                        {formatStockAmount(
+                          Number(product.stock),
+                          normalizeStockUnit(product.stock_unit),
+                        )}
+                      </strong>
                       {risk && <small>Risk {risk.riskScore}</small>}
                     </div>
                   </article>

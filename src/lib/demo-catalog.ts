@@ -27,10 +27,17 @@ export function getDemoCatalog(): Product[] {
     const expiryDate =
       offset === undefined ? product.expiryDate : daysFromToday(offset);
 
+    const stockUnit =
+      product.stockUnit
+      ?? product.stock_unit
+      ?? (product.category === "Groceries & Food" ? "kg" : "piece");
+
     return {
       ...product,
       expiryDate,
       expiry_date: expiryDate ?? null,
+      stockUnit,
+      stock_unit: stockUnit,
       demand_level: product.demand_level ?? (product.expiryDate ? "medium" : "high"),
       price_floor:
         product.price_floor ??

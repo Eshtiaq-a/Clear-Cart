@@ -14,6 +14,7 @@ import { ProductBreadcrumbs } from "./product-breadcrumbs";
 import { ProductSpecifications } from "./product-specifications";
 import { RecentlyViewed } from "./recently-viewed";
 import { computeSuggestedPrice } from "@/lib/pricing";
+import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductDetail({ product, related = [] }: { product: Product; related?: readonly Product[] }) {
   const { addItem, cartError } = useCart();
@@ -48,11 +49,10 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
     price_floor: product.price_floor ?? 0,
   });
   const expired = pricing.blocked;
-  const availability = product.status === "sold-out" || maxQuantity <= 0
-    ? expired ? "Expired — unavailable" : "Sold out"
-    : maxQuantity <= 5
-      ? `Limited stock · ${maxQuantity} available`
-      : "Available";
+  const stockUnit = normalizeStockUnit(product.stock_unit ?? product.stockUnit);
+  const availability = expired && (product.status === "sold-out" || maxQuantity <= 0)
+    ? "Expired — unavailable"
+    : formatStockAvailability(maxQuantity, stockUnit, product.status);
 
   function toggleWishlist() {
     const wishlist = getWishlist();
@@ -114,7 +114,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             ) : (
               <span><Icon name="spark" size={17} /> Clearance offer</span>
             )}
-            <span className={product.status === "sold-out" || maxQuantity <= 5 ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
+            <span className={product.status === "sold-out" || maxQuantity <= (stockUnit === "kg" ? 2 : 5) ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
           </div>
 
           <div className="savings-explanation"><span>Why this price?</span><p>You save {productRepository.formatPrice(savings)} at this deal price. This helps quality surplus inventory stay in use.</p></div>

@@ -32,6 +32,7 @@ export default async function SellerPage() {
     original_price: number;
     discounted_price: number;
     stock: number;
+    stock_unit?: "piece" | "kg" | null;
     image_url: string;
     expiry_date: string | null;
     demand_level: "low" | "medium" | "high" | null;
@@ -39,12 +40,28 @@ export default async function SellerPage() {
   }> = [];
 
   if (isSeller) {
-    const { data } = await supabase
+    const { data, error: productsError } = await supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor")
+      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor")
       .eq("seller_id", user.id)
       .order("created_at", { ascending: false });
-    initialProducts = data ?? [];
+
+    if (productsError) {
+      const fallback = await supabase
+        .from("products")
+        .select("id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor")
+        .eq("seller_id", user.id)
+        .order("created_at", { ascending: false });
+      initialProducts = (fallback.data ?? []).map((row) => ({
+        ...row,
+        stock_unit: "piece" as const,
+      }));
+    } else {
+      initialProducts = (data ?? []).map((row) => ({
+        ...row,
+        stock_unit: row.stock_unit === "kg" ? "kg" : "piece",
+      }));
+    }
   }
 
   return (

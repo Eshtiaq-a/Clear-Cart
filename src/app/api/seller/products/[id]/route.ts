@@ -38,6 +38,7 @@ export async function PATCH(
       original_price?: number;
       discounted_price?: number;
       stock?: number;
+      stock_unit?: "piece" | "kg";
     } = {};
 
     if (body.original_price !== undefined) {
@@ -58,10 +59,17 @@ export async function PATCH(
 
     if (body.stock !== undefined) {
       const stock = Number(body.stock);
-      if (!Number.isInteger(stock) || stock < 0) {
+      if (!Number.isFinite(stock) || stock < 0) {
         return NextResponse.json({ error: "Enter a valid stock quantity" }, { status: 400 });
       }
       update.stock = stock;
+    }
+
+    if (body.stock_unit !== undefined) {
+      if (body.stock_unit !== "piece" && body.stock_unit !== "kg") {
+        return NextResponse.json({ error: "Stock unit must be piece or kg" }, { status: 400 });
+      }
+      update.stock_unit = body.stock_unit;
     }
 
     if (Object.keys(update).length === 0) {
