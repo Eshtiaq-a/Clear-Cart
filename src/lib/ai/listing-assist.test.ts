@@ -31,13 +31,13 @@ describe("AI listing assist (rules fallback)", () => {
     assert.doesNotMatch(result.description, /near-expiry stock rescued/);
   });
 
-  it("flags missing expiry and empty stock", () => {
+  it("flags missing end date and empty stock", () => {
     const result = buildRuleBasedListingAssist({
       name: "Shirt",
       stock: 0,
     });
 
-    assert.ok(result.quality_flags.some((flag) => /expiry/i.test(flag)));
+    assert.ok(result.quality_flags.some((flag) => /date/i.test(flag)));
     assert.ok(result.quality_flags.some((flag) => /stock/i.test(flag)));
   });
 });
