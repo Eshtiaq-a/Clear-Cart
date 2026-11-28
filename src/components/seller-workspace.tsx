@@ -43,6 +43,7 @@ export function SellerWorkspace({
   const [sellerEnabled, setSellerEnabled] = useState(isSeller);
   const [products, setProducts] = useState<SellerProduct[]>(initialProducts);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [isActivating, setIsActivating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState({
@@ -101,33 +102,40 @@ export function SellerWorkspace({
   async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSuccess("");
     setIsSubmitting(true);
     try {
       const originalPrice = Number(form.original_price);
       const discountedPrice = Number(form.discounted_price);
       const stockValue = Number(form.stock);
       const stockUnit = normalizeStockUnit(form.stock_unit);
-      const priceFloor = Number(form.price_floor);
+      const priceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
 
-      if (
-        !form.name.trim()
-        || !form.description.trim()
-        || !form.category.trim()
-        || !form.image_url.trim()
-        || !form.expiry_date
-        || !Number.isFinite(originalPrice)
-        || !Number.isFinite(discountedPrice)
-        || !Number.isFinite(priceFloor)
-        || originalPrice <= 0
-        || discountedPrice < 0
-        || discountedPrice > originalPrice
-        || !isValidStockQuantity(stockValue, stockUnit)
-        || priceFloor < 0
-      ) {
+      if (!form.name.trim()) throw new Error("Product name is required.");
+      if (!form.description.trim()) throw new Error("Description is required.");
+      if (!form.category.trim()) throw new Error("Category is required.");
+      if (!form.image_url.trim()) throw new Error("Image URL is required.");
+      if (!form.expiry_date) throw new Error("Expiry date is required.");
+      if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
+        throw new Error("Original price must be a number greater than 0.");
+      }
+      if (!Number.isFinite(discountedPrice) || discountedPrice < 0) {
+        throw new Error("Discounted price must be a valid number.");
+      }
+      if (discountedPrice > originalPrice) {
+        throw new Error("Discounted price cannot be higher than the original price.");
+      }
+      if (!Number.isFinite(priceFloor) || priceFloor < 0) {
+        throw new Error("Price floor must be 0 or higher. Leave blank to use 0.");
+      }
+      if (priceFloor > originalPrice) {
+        throw new Error("Price floor cannot be higher than the original price.");
+      }
+      if (!isValidStockQuantity(stockValue, stockUnit)) {
         throw new Error(
           stockUnit === "kg"
-            ? "Check required fields: stock in kg can use up to 2 decimal places, and discounted price cannot exceed original."
-            : "Check required fields: stock in pieces must be a whole number, and discounted price cannot exceed original.",
+            ? "Stock in kg must be 0 or higher (up to 2 decimal places)."
+            : "Stock in pieces must be a whole number (0 or higher).",
         );
       }
 
@@ -165,6 +173,7 @@ export function SellerWorkspace({
         demand_level: "medium",
         price_floor: "",
       });
+      setSuccess("Product added successfully.");
       await loadProducts();
       router.refresh();
     } catch (caughtError) {
@@ -216,15 +225,15 @@ export function SellerWorkspace({
   const showSuggestedPrice =
     form.original_price !== ""
     && form.expiry_date !== ""
-    && form.stock !== ""
-    && form.price_floor !== "";
+    && form.stock !== "";
+  const draftPriceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
   const suggestedPricing = showSuggestedPrice
     ? computeSuggestedPrice({
         original_price: Number(form.original_price),
         expiry_date: form.expiry_date,
         demand_level: form.demand_level,
         stock: Number(form.stock),
-        price_floor: Number(form.price_floor),
+        price_floor: Number.isFinite(draftPriceFloor) ? draftPriceFloor : 0,
       })
     : null;
   const draftRisk = showSuggestedPrice
@@ -235,7 +244,7 @@ export function SellerWorkspace({
         stock: Number(form.stock),
         expiry_date: form.expiry_date,
         demand_level: form.demand_level as "low" | "medium" | "high",
-        price_floor: Number(form.price_floor),
+        price_floor: Number.isFinite(draftPriceFloor) ? draftPriceFloor : 0,
       })
     : null;
 
@@ -250,6 +259,7 @@ export function SellerWorkspace({
       </div>
 
       {error && <p className="auth-error seller-error" role="alert">{error}</p>}
+      {success && <p className="cart-confirmation seller-success" role="status">{success}</p>}
 
       {!sellerEnabled ? (
         <div className="empty-state">
@@ -310,13 +320,25 @@ export function SellerWorkspace({
           )}
 
           <h2 className="seller-form-heading">Add a product</h2>
-          <form className="seller-form" onSubmit={createProduct}>
-            <label>Name<input required value={form.name} onChange={(event) => updateField("name", event.target.value)} /></label>
-            <label>Description<textarea required value={form.description} onChange={(event) => updateField("description", event.target.value)} /></label>
+          <aside className="seller-guide" aria-label="Pricing guide">
+            <strong>How suggested price works</strong>
+            <p>
+              LastCall starts from your original price, then applies a discount from days left until expiry
+              (about 10% when more than 7 days, 25% for 3–7 days, 40% for 0–2 days). High stock can add more discount;
+              low demand adds more, high demand reduces it. The result is clamped so it never goes below your price floor.
+            </p>
+            <strong>What is price floor?</strong>
+            <p>
+              Your minimum selling price — the lowest amount you will accept. Example: original ৳500 with floor ৳300
+              means suggestions can discount toward ৳300, but never below it. Leave blank to use ৳0 (no minimum).
+            </p>
+          </aside>
+          <form className="seller-form" onSubmit={createProduct} noValidate>
+            <label>Name<input value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Product name" /></label>
+            <label>Description<textarea value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Short product description" /></label>
             <label>
               Category
               <input
-                required
                 type="text"
                 list="seller-category-options"
                 value={form.category}
@@ -331,8 +353,8 @@ export function SellerWorkspace({
                   ))}
               </datalist>
             </label>
-            <label>Original price<input required type="number" min="1" step="0.01" value={form.original_price} onChange={(event) => updateField("original_price", event.target.value)} /></label>
-            <label>Discounted price<input required type="number" min="0" step="0.01" value={form.discounted_price} onChange={(event) => updateField("discounted_price", event.target.value)} /></label>
+            <label>Original price (BDT)<input type="number" min="1" step="0.01" value={form.original_price} onChange={(event) => updateField("original_price", event.target.value)} placeholder="e.g. 500" /></label>
+            <label>Discounted price (BDT)<input type="number" min="0" step="0.01" value={form.discounted_price} onChange={(event) => updateField("discounted_price", event.target.value)} placeholder="e.g. 350" /></label>
             {suggestedPricing && (
               <div className="pricing-suggestion" aria-live="polite">
                 {suggestedPricing.blocked ? (
@@ -366,7 +388,6 @@ export function SellerWorkspace({
               Stock
               <div className="seller-stock-controls">
                 <input
-                  required
                   type="number"
                   min="0"
                   step={form.stock_unit === "kg" ? "0.01" : "1"}
@@ -384,7 +405,7 @@ export function SellerWorkspace({
                 </select>
               </div>
             </label>
-            <label>Expiry date<input required type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} /></label>
+            <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} /></label>
             <label>
               Demand level
               <select value={form.demand_level} onChange={(event) => updateField("demand_level", event.target.value)}>
@@ -393,8 +414,21 @@ export function SellerWorkspace({
                 <option value="high">High</option>
               </select>
             </label>
-            <label>Price floor<input required type="number" min="0" step="0.01" value={form.price_floor} onChange={(event) => updateField("price_floor", event.target.value)} /></label>
-            <label className="seller-image-field">Image URL<input required type="text" value={form.image_url} onChange={(event) => updateField("image_url", event.target.value)} /></label>
+            <label className="seller-price-floor-field">
+              Price floor (optional)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.price_floor}
+                onChange={(event) => updateField("price_floor", event.target.value)}
+                placeholder="e.g. 300 — leave blank for 0"
+              />
+              <small className="field-hint">
+                Minimum price you will accept. Suggested discounts will not go below this. Leave empty if you have no minimum.
+              </small>
+            </label>
+            <label className="seller-image-field">Image URL<input type="text" value={form.image_url} onChange={(event) => updateField("image_url", event.target.value)} placeholder="https://..." /></label>
             <button className="button button-primary seller-submit" type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Adding..." : "Add product"}
             </button>

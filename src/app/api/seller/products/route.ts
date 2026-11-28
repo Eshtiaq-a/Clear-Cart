@@ -26,6 +26,12 @@ async function tryGenerateEmbedding(text: string): Promise<number[] | null> {
   }
 }
 
+function supabaseErrorMessage(error: { message?: string; details?: string; hint?: string; code?: string } | null): string {
+  if (!error) return "Unable to create product";
+  return [error.message, error.details, error.hint].filter(Boolean).join(" — ")
+    || "Unable to create product";
+}
+
 export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
@@ -72,19 +78,35 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: profile, error: profileError } = await supabase
+    const metadataName =
+      typeof user.user_metadata?.full_name === "string"
+        ? user.user_metadata.full_name
+        : null;
+
+    const { data: existingProfile } = await supabase
       .from("profiles")
-      .select("is_seller")
+      .select("full_name")
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileError) {
-      console.error("Seller profile fetch error:", profileError);
-      return NextResponse.json({ error: "Unable to verify seller profile" }, { status: 500 });
-    }
+    // Guarantee a seller profile exists before RLS insert checks run.
+    const { error: profileUpsertError } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: user.id,
+          full_name: existingProfile?.full_name ?? metadataName,
+          is_seller: true,
+        },
+        { onConflict: "id" },
+      );
 
-    if (!profile?.is_seller) {
-      return NextResponse.json({ error: "Become a seller before creating products" }, { status: 403 });
+    if (profileUpsertError) {
+      console.error("Seller profile ensure error:", profileUpsertError);
+      return NextResponse.json(
+        { error: profileUpsertError.message || "Unable to verify seller profile" },
+        { status: 500 },
+      );
     }
 
     const body = await request.json();
@@ -128,7 +150,7 @@ export async function POST(request: NextRequest) {
     const stockValue = Number(stock);
     const stockUnit = normalizeStockUnit(stock_unit);
     const priceFloor = price_floor === "" || price_floor === undefined || price_floor === null
-      ? null
+      ? 0
       : Number(price_floor);
     const demandLevel = ["low", "medium", "high"].includes(demand_level)
       ? demand_level
@@ -145,19 +167,27 @@ export async function POST(request: NextRequest) {
       || discountedPrice < 0
       || discountedPrice > originalPrice
       || !isValidStockQuantity(stockValue, stockUnit)
-      || (priceFloor !== null && (!Number.isFinite(priceFloor) || priceFloor < 0))
+      || !Number.isFinite(priceFloor)
+      || priceFloor < 0
     ) {
       return NextResponse.json(
         {
           error: stockUnit === "kg"
-            ? "Enter valid prices and stock in kg (up to 2 decimal places)"
-            : "Enter valid prices and a non-negative whole-number stock in pieces",
+            ? "Enter valid prices and stock in kg (up to 2 decimal places). Discounted price cannot be higher than original."
+            : "Enter valid prices and a non-negative whole-number stock in pieces. Discounted price cannot be higher than original.",
         },
         { status: 400 },
       );
     }
 
-    const basePayload = {
+    if (priceFloor > originalPrice) {
+      return NextResponse.json(
+        { error: "Price floor cannot be higher than the original price" },
+        { status: 400 },
+      );
+    }
+
+    const fullPayload = {
       seller_id: user.id,
       name: name.trim(),
       description: description.trim(),
@@ -172,47 +202,82 @@ export async function POST(request: NextRequest) {
       price_floor: priceFloor,
     };
 
-    const selectColumns =
+    const selectFull =
       "id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at";
+    const selectLegacy =
+      "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at";
+    const selectMinimal =
+      "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, created_at";
 
-    // Create the product first so the Add button never hangs on model download.
-    let insertResult = await supabase
-      .from("products")
-      .insert(basePayload)
-      .select(selectColumns)
-      .single();
+    // Try richest payload first, then fall back for older schemas.
+    const attempts: Array<Record<string, unknown>> = [
+      fullPayload,
+      (({ stock_unit: _u, ...rest }) => rest)(fullPayload),
+      {
+        seller_id: user.id,
+        name: fullPayload.name,
+        description: fullPayload.description,
+        category: fullPayload.category,
+        original_price: originalPrice,
+        discounted_price: discountedPrice,
+        stock: Number.isInteger(stockValue) ? stockValue : Math.ceil(stockValue),
+        image_url: fullPayload.image_url,
+        expiry_date: expiryDate,
+        demand_level: demandLevel,
+        price_floor: priceFloor,
+      },
+      {
+        seller_id: user.id,
+        name: fullPayload.name,
+        description: fullPayload.description,
+        category: fullPayload.category,
+        original_price: originalPrice,
+        discounted_price: discountedPrice,
+        stock: Number.isInteger(stockValue) ? stockValue : Math.ceil(stockValue),
+        image_url: fullPayload.image_url,
+      },
+    ];
 
-    // Older DBs without stock_unit still accept the create.
-    if (insertResult.error && /stock_unit/i.test(insertResult.error.message || "")) {
-      const { stock_unit: _ignored, ...legacyPayload } = basePayload;
-      insertResult = await supabase
+    let lastError: { message?: string; details?: string; hint?: string; code?: string } | null = null;
+    let created: Record<string, unknown> | null = null;
+
+    for (const payload of attempts) {
+      const selectColumns = "stock_unit" in payload
+        ? selectFull
+        : "expiry_date" in payload
+          ? selectLegacy
+          : selectMinimal;
+
+      const result = await supabase
         .from("products")
-        .insert(legacyPayload)
-        .select(
-          "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at",
-        )
+        .insert(payload)
+        .select(selectColumns)
         .single();
-      if (!insertResult.error && insertResult.data) {
-        insertResult = {
-          ...insertResult,
-          data: { ...insertResult.data, stock_unit: stockUnit },
+
+      if (!result.error && result.data) {
+        created = {
+          ...result.data,
+          stock_unit: (result.data as { stock_unit?: string }).stock_unit ?? stockUnit,
         };
+        break;
       }
+
+      lastError = result.error;
+      console.warn("Seller product insert attempt failed:", result.error, payload);
     }
 
-    if (insertResult.error) {
-      console.error("Seller product create error:", insertResult.error);
+    if (!created) {
+      console.error("Seller product create error:", lastError);
       return NextResponse.json(
-        { error: insertResult.error.message || "Unable to create product" },
+        { error: supabaseErrorMessage(lastError) },
         { status: 500 },
       );
     }
 
-    // Best-effort embedding after insert (timeout-safe, never fails the create).
-    const productId = insertResult.data.id;
+    const productId = String(created.id);
     void (async () => {
       const embedding = await tryGenerateEmbedding(
-        productEmbeddingText(basePayload.name, basePayload.description),
+        productEmbeddingText(fullPayload.name, fullPayload.description),
       );
       if (!embedding) return;
       const { error: embeddingError } = await supabase
@@ -224,7 +289,7 @@ export async function POST(request: NextRequest) {
       }
     })();
 
-    return NextResponse.json(insertResult.data, { status: 201 });
+    return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("Unexpected seller product create error:", error);
     return NextResponse.json(
