@@ -1,10 +1,15 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { marketplaceCategories } from "@/data/categories";
 import { getDemoCatalog } from "@/lib/demo-catalog";
 import { computeSuggestedPrice } from "@/lib/pricing";
+import {
+  isAllowedProductImage,
+  PRODUCT_IMAGES_BUCKET,
+  resolveProductImageUrl,
+} from "@/lib/product-image";
 import {
   assessSellerInventory,
   assessSellerProductRisk,
@@ -16,6 +21,7 @@ import {
   normalizeStockUnit,
   type StockUnit,
 } from "@/lib/stock-unit";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type SellerProduct = {
   id: string;
@@ -40,12 +46,15 @@ export function SellerWorkspace({
   initialProducts?: SellerProduct[];
 }) {
   const router = useRouter();
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [sellerEnabled, setSellerEnabled] = useState(isSeller);
   const [products, setProducts] = useState<SellerProduct[]>(initialProducts);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isActivating, setIsActivating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -99,6 +108,73 @@ export function SellerWorkspace({
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  function clearImageSelection() {
+    setImageFile(null);
+    setImagePreview((current) => {
+      if (current.startsWith("blob:")) {
+        URL.revokeObjectURL(current);
+      }
+      return "";
+    });
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  }
+
+  function onImageFileChange(file: File | null) {
+    if (!file) {
+      clearImageSelection();
+      return;
+    }
+    const check = isAllowedProductImage(file);
+    if (!check.ok) {
+      setError(check.error);
+      clearImageSelection();
+      return;
+    }
+    setError("");
+    setImagePreview((current) => {
+      if (current.startsWith("blob:")) {
+        URL.revokeObjectURL(current);
+      }
+      return URL.createObjectURL(file);
+    });
+    setImageFile(file);
+  }
+
+  async function uploadProductImage(file: File): Promise<string> {
+    const supabase = createSupabaseBrowserClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      throw new Error("Please log in again to upload an image.");
+    }
+
+    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from(PRODUCT_IMAGES_BUCKET)
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (uploadError) {
+      throw new Error(
+        uploadError.message.includes("Bucket not found")
+          || uploadError.message.toLowerCase().includes("not found")
+          ? "Image storage is not set up yet. Run migrations/005_seller_product_fixes.sql in Supabase, or paste an image URL below."
+          : `Image upload failed: ${uploadError.message}`,
+      );
+    }
+
+    const { data } = supabase.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(path);
+    if (!data.publicUrl) {
+      throw new Error("Image uploaded but public URL was not returned.");
+    }
+    return data.publicUrl;
+  }
+
   async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -114,7 +190,6 @@ export function SellerWorkspace({
       if (!form.name.trim()) throw new Error("Product name is required.");
       if (!form.description.trim()) throw new Error("Description is required.");
       if (!form.category.trim()) throw new Error("Category is required.");
-      if (!form.image_url.trim()) throw new Error("Image URL is required.");
       if (!form.expiry_date) throw new Error("Expiry date is required.");
       if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
         throw new Error("Original price must be a number greater than 0.");
@@ -139,6 +214,12 @@ export function SellerWorkspace({
         );
       }
 
+      let imageUrl = form.image_url.trim();
+      if (imageFile) {
+        imageUrl = await uploadProductImage(imageFile);
+      }
+      imageUrl = resolveProductImageUrl(imageUrl);
+
       const response = await fetch("/api/seller/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -146,7 +227,7 @@ export function SellerWorkspace({
           name: form.name.trim(),
           description: form.description.trim(),
           category: form.category.trim(),
-          image_url: form.image_url.trim(),
+          image_url: imageUrl,
           expiry_date: form.expiry_date,
           demand_level: form.demand_level,
           original_price: originalPrice,
@@ -158,7 +239,7 @@ export function SellerWorkspace({
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(body?.error || "Unable to create product");
+        throw new Error(body?.error || `Unable to create product (HTTP ${response.status})`);
       }
       setForm({
         name: "",
@@ -173,6 +254,7 @@ export function SellerWorkspace({
         demand_level: "medium",
         price_floor: "",
       });
+      clearImageSelection();
       setSuccess("Product added successfully.");
       await loadProducts();
       router.refresh();
@@ -428,7 +510,40 @@ export function SellerWorkspace({
                 Minimum price you will accept. Suggested discounts will not go below this. Leave empty if you have no minimum.
               </small>
             </label>
-            <label className="seller-image-field">Image URL<input type="text" value={form.image_url} onChange={(event) => updateField("image_url", event.target.value)} placeholder="https://..." /></label>
+            <div className="seller-image-field">
+              <label>
+                Product photo
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(event) => onImageFileChange(event.target.files?.[0] ?? null)}
+                />
+              </label>
+              {imagePreview && (
+                <div className="seller-image-preview">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imagePreview} alt="Selected product preview" />
+                  <button className="button button-secondary" type="button" onClick={clearImageSelection}>
+                    Remove photo
+                  </button>
+                </div>
+              )}
+              <label>
+                Or paste image URL (optional)
+                <input
+                  type="url"
+                  value={form.image_url}
+                  onChange={(event) => updateField("image_url", event.target.value)}
+                  placeholder="https://..."
+                  disabled={Boolean(imageFile)}
+                />
+              </label>
+              <small className="field-hint">
+                Upload a real product photo from your phone/computer (JPG/PNG/WEBP, max 5 MB).
+                If you skip both, a default marketplace image is used.
+              </small>
+            </div>
             <button className="button button-primary seller-submit" type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Adding..." : "Add product"}
             </button>

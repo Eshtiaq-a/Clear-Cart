@@ -1,35 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { generateEmbedding, productEmbeddingText } from "@/lib/embeddings";
+import { resolveProductImageUrl } from "@/lib/product-image";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
-
-const EMBEDDING_TIMEOUT_MS = 8_000;
-
-async function tryGenerateEmbedding(text: string): Promise<number[] | null> {
-  try {
-    const embedding = await Promise.race([
-      generateEmbedding(text),
-      new Promise<never>((_, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error("Embedding timed out")),
-          EMBEDDING_TIMEOUT_MS,
-        );
-        if (typeof timer === "object" && "unref" in timer) {
-          timer.unref();
-        }
-      }),
-    ]);
-    return embedding;
-  } catch (error) {
-    console.warn("Seller product embedding skipped:", error);
-    return null;
-  }
-}
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function supabaseErrorMessage(error: { message?: string; details?: string; hint?: string; code?: string } | null): string {
   if (!error) return "Unable to create product";
   return [error.message, error.details, error.hint].filter(Boolean).join(" — ")
     || "Unable to create product";
+}
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status });
 }
 
 export async function GET() {
@@ -38,7 +19,7 @@ export async function GET() {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return jsonError("Unauthorized", 401);
     }
 
     const { data, error } = await supabase
@@ -55,7 +36,10 @@ export async function GET() {
         .eq("seller_id", user.id)
         .order("created_at", { ascending: false });
       if (fallback.error) {
-        return NextResponse.json({ error: "Unable to load seller products" }, { status: 500 });
+        return jsonError(
+          supabaseErrorMessage(fallback.error) || "Unable to load seller products",
+          500,
+        );
       }
       return NextResponse.json(
         (fallback.data ?? []).map((row) => ({ ...row, stock_unit: "piece" })),
@@ -65,7 +49,10 @@ export async function GET() {
     return NextResponse.json(data ?? []);
   } catch (error) {
     console.error("Unexpected seller products fetch error:", error);
-    return NextResponse.json({ error: "Unable to load seller products" }, { status: 500 });
+    return jsonError(
+      error instanceof Error ? error.message : "Unable to load seller products",
+      500,
+    );
   }
 }
 
@@ -75,7 +62,7 @@ export async function POST(request: NextRequest) {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return jsonError("Unauthorized", 401);
     }
 
     const metadataName =
@@ -85,28 +72,41 @@ export async function POST(request: NextRequest) {
 
     const { data: existingProfile } = await supabase
       .from("profiles")
-      .select("full_name")
+      .select("full_name, is_seller")
       .eq("id", user.id)
       .maybeSingle();
 
     // Guarantee a seller profile exists before RLS insert checks run.
-    const { error: profileUpsertError } = await supabase
-      .from("profiles")
-      .upsert(
-        {
+    if (!existingProfile) {
+      const { error: profileInsertError } = await supabase
+        .from("profiles")
+        .insert({
           id: user.id,
-          full_name: existingProfile?.full_name ?? metadataName,
+          full_name: metadataName,
           is_seller: true,
-        },
-        { onConflict: "id" },
-      );
-
-    if (profileUpsertError) {
-      console.error("Seller profile ensure error:", profileUpsertError);
-      return NextResponse.json(
-        { error: profileUpsertError.message || "Unable to verify seller profile" },
-        { status: 500 },
-      );
+        });
+      if (profileInsertError) {
+        console.error("Seller profile insert error:", profileInsertError);
+        return jsonError(
+          profileInsertError.message || "Unable to create seller profile",
+          500,
+        );
+      }
+    } else if (existingProfile.is_seller !== true) {
+      const { error: profileUpdateError } = await supabase
+        .from("profiles")
+        .update({
+          is_seller: true,
+          full_name: existingProfile.full_name ?? metadataName,
+        })
+        .eq("id", user.id);
+      if (profileUpdateError) {
+        console.error("Seller profile update error:", profileUpdateError);
+        return jsonError(
+          profileUpdateError.message || "Unable to verify seller profile",
+          500,
+        );
+      }
     }
 
     const body = await request.json();
@@ -128,7 +128,6 @@ export async function POST(request: NextRequest) {
       !name?.trim()
       || !description?.trim()
       || !category?.trim()
-      || !image_url?.trim()
       || original_price === undefined
       || original_price === null
       || original_price === ""
@@ -139,9 +138,9 @@ export async function POST(request: NextRequest) {
       || stock === null
       || stock === ""
     ) {
-      return NextResponse.json(
-        { error: "Name, description, category, prices, stock, and image URL are required" },
-        { status: 400 },
+      return jsonError(
+        "Name, description, category, prices, and stock are required",
+        400,
       );
     }
 
@@ -159,6 +158,9 @@ export async function POST(request: NextRequest) {
       typeof expiry_date === "string" && expiry_date.trim()
         ? expiry_date.trim()
         : null;
+    const imageUrl = resolveProductImageUrl(
+      typeof image_url === "string" ? image_url : "",
+    );
 
     if (
       !Number.isFinite(originalPrice)
@@ -170,21 +172,16 @@ export async function POST(request: NextRequest) {
       || !Number.isFinite(priceFloor)
       || priceFloor < 0
     ) {
-      return NextResponse.json(
-        {
-          error: stockUnit === "kg"
-            ? "Enter valid prices and stock in kg (up to 2 decimal places). Discounted price cannot be higher than original."
-            : "Enter valid prices and a non-negative whole-number stock in pieces. Discounted price cannot be higher than original.",
-        },
-        { status: 400 },
+      return jsonError(
+        stockUnit === "kg"
+          ? "Enter valid prices and stock in kg (up to 2 decimal places). Discounted price cannot be higher than original."
+          : "Enter valid prices and a non-negative whole-number stock in pieces. Discounted price cannot be higher than original.",
+        400,
       );
     }
 
     if (priceFloor > originalPrice) {
-      return NextResponse.json(
-        { error: "Price floor cannot be higher than the original price" },
-        { status: 400 },
-      );
+      return jsonError("Price floor cannot be higher than the original price", 400);
     }
 
     const fullPayload = {
@@ -196,7 +193,7 @@ export async function POST(request: NextRequest) {
       discounted_price: discountedPrice,
       stock: stockValue,
       stock_unit: stockUnit,
-      image_url: image_url.trim(),
+      image_url: imageUrl,
       expiry_date: expiryDate,
       demand_level: demandLevel,
       price_floor: priceFloor,
@@ -256,35 +253,20 @@ export async function POST(request: NextRequest) {
 
     if (!created) {
       console.error("Seller product create error:", lastError);
-      return NextResponse.json(
-        { error: supabaseErrorMessage(lastError) },
-        { status: 500 },
-      );
+      return jsonError(supabaseErrorMessage(lastError), 500);
     }
 
-    const productId = String(created.id);
-    void (async () => {
-      const embedding = await tryGenerateEmbedding(
-        productEmbeddingText(fullPayload.name, fullPayload.description),
-      );
-      if (!embedding) return;
-      const { error: embeddingError } = await supabase
-        .from("products")
-        .update({ embedding })
-        .eq("id", productId);
-      if (embeddingError) {
-        console.warn("Seller product embedding update skipped:", embeddingError);
-      }
-    })();
+    // Embeddings are intentionally NOT generated here.
+    // Importing @xenova/transformers in this route crashed the entire
+    // /api/seller/products handler on Vercel (HTTP 500, empty body).
+    // Use `npm run backfill:embeddings` when recommendations need refresh.
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("Unexpected seller product create error:", error);
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Unable to create product",
-      },
-      { status: 500 },
+    return jsonError(
+      error instanceof Error ? error.message : "Unable to create product",
+      500,
     );
   }
 }

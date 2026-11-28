@@ -230,6 +230,22 @@ input:focus-visible {
 .seller-stock-controls { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) 110px; }
 .seller-stock-controls select { font-weight: 700; }
 .seller-submit:disabled { cursor: wait; opacity: 0.7; }
+.seller-image-field {
+  display: grid;
+  gap: 12px;
+}
+.seller-image-preview {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+.seller-image-preview img {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  height: 88px;
+  object-fit: cover;
+  width: 88px;
+}
 .seller-form label:nth-of-type(2),
 .seller-form .pricing-suggestion,
 .seller-form .seller-image-field,

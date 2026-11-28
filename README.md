@@ -176,6 +176,7 @@ Run in order:
 2. `migrations/002_checkout.sql`
 3. `migrations/003_checkout_expiry_and_impact.sql`
 4. `migrations/004_stock_unit.sql`
+5. `migrations/005_seller_product_fixes.sql` (profile update grants + product photo storage)
 
 ### 4. Run locally
 
