@@ -1,9 +1,15 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { marketplaceCategories } from "@/data/categories";
+import { getDemoCatalog } from "@/lib/demo-catalog";
 import { computeSuggestedPrice } from "@/lib/pricing";
+import {
+  assessSellerInventory,
+  assessSellerProductRisk,
+  urgencyLabel,
+} from "@/lib/seller-risk";
 
 type SellerProduct = {
   id: string;
@@ -125,13 +131,36 @@ export function SellerWorkspace({
     }
   }
 
+  const inventoryRisk = useMemo(() => assessSellerInventory(products), [products]);
+  const assessmentById = useMemo(() => {
+    const map = new Map(inventoryRisk.assessments.map((item) => [item.productId, item]));
+    return map;
+  }, [inventoryRisk.assessments]);
+
+  const demoRiskPreview = useMemo(() => {
+    if (products.length > 0) return null;
+    const demoItems = getDemoCatalog()
+      .filter((product) => product.expiryDate)
+      .slice(0, 3)
+      .map((product) => ({
+        id: product.id,
+        name: product.name,
+        original_price: product.originalPrice,
+        discounted_price: product.currentPrice,
+        stock: product.remainingStock,
+        expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+        demand_level: product.demand_level ?? "medium",
+        price_floor: product.price_floor ?? 0,
+      }));
+    return assessSellerInventory(demoItems);
+  }, [products.length]);
+
   const totalProducts = products.length;
   const totalStock = products.reduce((sum, product) => sum + Number(product.stock || 0), 0);
   const potentialRevenue = products.reduce(
     (sum, product) => sum + Number(product.discounted_price || 0) * Number(product.stock || 0),
     0,
   );
-  const lowStockCount = products.filter((product) => Number(product.stock || 0) < 5).length;
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("en-BD", {
@@ -154,12 +183,26 @@ export function SellerWorkspace({
         price_floor: Number(form.price_floor),
       })
     : null;
+  const draftRisk = showSuggestedPrice
+    ? assessSellerProductRisk({
+        id: "draft",
+        name: form.name || "New product",
+        original_price: Number(form.original_price),
+        stock: Number(form.stock),
+        expiry_date: form.expiry_date,
+        demand_level: form.demand_level as "low" | "medium" | "high",
+        price_floor: Number(form.price_floor),
+      })
+    : null;
 
   return (
     <section className="container page-section">
       <div className="page-intro">
         <p className="eyebrow">Seller workspace</p>
         <h1>{sellerEnabled ? "Manage your products" : "Start selling"}</h1>
+        {sellerEnabled && (
+          <p>See which stock is at risk of going unsold before expiry — then adjust price early.</p>
+        )}
       </div>
 
       {error && <p className="auth-error seller-error" role="alert">{error}</p>}
@@ -178,8 +221,49 @@ export function SellerWorkspace({
             <div className="stat-card"><span>Total products listed</span><strong>{totalProducts}</strong></div>
             <div className="stat-card"><span>Total stock remaining</span><strong>{totalStock}</strong></div>
             <div className="stat-card"><span>Potential revenue</span><strong>{formatCurrency(potentialRevenue)}</strong></div>
-            <div className="stat-card"><span>Low stock alerts</span><strong>{lowStockCount}</strong></div>
+            <div className={`stat-card ${inventoryRisk.atRiskCount > 0 ? "stat-card-alert" : ""}`}>
+              <span>At-risk SKUs</span>
+              <strong>{inventoryRisk.atRiskCount}</strong>
+              <small>{inventoryRisk.criticalCount} critical · {inventoryRisk.highCount} high</small>
+            </div>
           </div>
+
+          {(inventoryRisk.atRisk.length > 0 || demoRiskPreview) && (
+            <div className="seller-risk-panel" aria-label="Unsold stock risk alerts">
+              <div className="seller-risk-panel-head">
+                <div>
+                  <p className="eyebrow">Risk alerts</p>
+                  <h2>
+                    {products.length > 0
+                      ? "Stock likely to go unsold"
+                      : "Demo preview — how risk alerts look"}
+                  </h2>
+                  <p>
+                    {products.length > 0
+                      ? "Prioritized by expiry urgency, stock pressure, and demand."
+                      : "Add a near-expiry product above to track your own inventory. Sample alerts below use the demo catalogue."}
+                  </p>
+                </div>
+              </div>
+              <ul className="seller-risk-list">
+                {(products.length > 0 ? inventoryRisk.atRisk : demoRiskPreview!.atRisk).map((item) => (
+                  <li key={item.productId} className={`seller-risk-item tone-${item.blocked ? "critical" : item.urgencyLevel}`}>
+                    <div>
+                      <strong>{item.productName}</strong>
+                      <span>
+                        {item.countdownLabel ?? "No expiry set"}
+                        {" · "}
+                        Risk score {item.riskScore}
+                      </span>
+                    </div>
+                    <span className={`seller-risk-badge tone-${item.blocked ? "critical" : item.urgencyLevel}`}>
+                      {urgencyLabel(item.blocked ? "blocked" : item.urgencyLevel)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <h2 className="seller-form-heading">Add a product</h2>
           <form className="seller-form" onSubmit={createProduct}>
@@ -217,6 +301,11 @@ export function SellerWorkspace({
                     <strong>Suggested price: {formatCurrency(suggestedPricing.suggestedPrice)}</strong>
                     <small className="pricing-estimate-label">Estimate — not a guarantee</small>
                     <span>{suggestedPricing.discountPercent}% discount</span>
+                    {draftRisk && (
+                      <span className={`seller-risk-badge tone-${draftRisk.urgencyLevel}`}>
+                        {urgencyLabel(draftRisk.urgencyLevel)} · score {draftRisk.riskScore}
+                      </span>
+                    )}
                     {suggestedPricing.reasons.map((reason) => <span key={reason}>{reason}</span>)}
                     <button
                       className="button button-secondary"
@@ -251,28 +340,39 @@ export function SellerWorkspace({
             {products.length === 0 ? (
               <div className="empty-state"><strong>No products yet</strong><span>Add your first product above.</span></div>
             ) : (
-              products.map((product) => (
-                <article className="seller-product-row" key={product.id}>
-                  {product.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.image_url} alt={product.name} />
-                  ) : (
-                    <div className="seller-product-placeholder" aria-hidden="true">No image</div>
-                  )}
-                  <div className="seller-product-info">
-                    <strong>{product.name}</strong>
-                    <span>{product.category}</span>
-                  </div>
-                  <div className="seller-product-pricing">
-                    <span className="seller-original-price">{formatCurrency(Number(product.original_price))}</span>
-                    <strong>{formatCurrency(Number(product.discounted_price))}</strong>
-                  </div>
-                  <div className="seller-product-stock">
-                    <span>Stock</span>
-                    <strong>{product.stock}</strong>
-                  </div>
-                </article>
-              ))
+              products.map((product) => {
+                const risk = assessmentById.get(product.id);
+                const tone = risk?.blocked ? "critical" : risk?.urgencyLevel ?? "low";
+                return (
+                  <article className="seller-product-row" key={product.id}>
+                    {product.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={product.image_url} alt={product.name} />
+                    ) : (
+                      <div className="seller-product-placeholder" aria-hidden="true">No image</div>
+                    )}
+                    <div className="seller-product-info">
+                      <strong>{product.name}</strong>
+                      <span>{product.category}</span>
+                      {risk && (
+                        <span className={`seller-risk-badge tone-${tone}`}>
+                          {urgencyLabel(risk.blocked ? "blocked" : risk.urgencyLevel)}
+                          {risk.countdownLabel ? ` · ${risk.countdownLabel}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    <div className="seller-product-pricing">
+                      <span className="seller-original-price">{formatCurrency(Number(product.original_price))}</span>
+                      <strong>{formatCurrency(Number(product.discounted_price))}</strong>
+                    </div>
+                    <div className="seller-product-stock">
+                      <span>Stock</span>
+                      <strong>{product.stock}</strong>
+                      {risk && <small>Risk {risk.riskScore}</small>}
+                    </div>
+                  </article>
+                );
+              })
             )}
           </div>
         </>

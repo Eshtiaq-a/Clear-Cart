@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "backfill:embeddings": "tsx --env-file=.env.local scripts/backfill-embeddings.ts",
-    "test": "node --test --experimental-strip-types src/lib/pricing.test.ts src/lib/expiry.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/pricing.test.ts src/lib/expiry.test.ts src/lib/seller-risk.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

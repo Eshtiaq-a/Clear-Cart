@@ -118,6 +118,80 @@ input:focus-visible {
 .order-history-item div { display: grid; gap: 4px; }
 .order-history-item span { color: var(--muted); font-size: 11px; }
 .seller-stats { grid-template-columns: repeat(4, 1fr); }
+.stat-card-alert strong { color: var(--coral); }
+.seller-risk-panel {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 8px 0 36px;
+  overflow: hidden;
+}
+.seller-risk-panel-head {
+  background: linear-gradient(180deg, #fff6f2 0%, var(--cloud) 100%);
+  border-bottom: 1px solid var(--line);
+  padding: 22px 24px 18px;
+}
+.seller-risk-panel-head h2 {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+  margin: 6px 0 8px;
+}
+.seller-risk-panel-head p:last-child {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 52ch;
+}
+.seller-risk-list {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seller-risk-item {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px 24px;
+}
+.seller-risk-item:first-child { border-top: 0; }
+.seller-risk-item strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.seller-risk-item span { color: var(--muted); font-size: 12px; }
+.seller-risk-badge {
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 5px 10px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  width: fit-content;
+}
+.seller-risk-badge.tone-critical,
+.seller-risk-item.tone-critical .seller-risk-badge {
+  background: #fde8e2;
+  color: var(--coral);
+}
+.seller-risk-badge.tone-high,
+.seller-risk-item.tone-high .seller-risk-badge {
+  background: #fcefdc;
+  color: #b06b2c;
+}
+.seller-risk-badge.tone-medium {
+  background: var(--mint);
+  color: var(--forest);
+}
+.seller-risk-badge.tone-low {
+  background: var(--sand);
+  color: var(--muted);
+}
+.seller-product-info .seller-risk-badge { margin-top: 4px; }
+.seller-product-stock small { color: var(--muted); font-size: 10px; }
 .seller-form-heading { font-size: 24px; margin: 0 0 16px; }
 .seller-form { background: var(--cloud); border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 38px; max-width: 100%; padding: 24px; }
 .seller-form label { color: var(--foreground); display: grid; font-size: 12px; font-weight: 700; gap: 7px; width: 100%; }
