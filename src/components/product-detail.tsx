@@ -7,6 +7,7 @@ import { productRepository } from "@/lib/products";
 import { getWishlist, recordRecentlyViewed, setWishlist } from "@/lib/demo-commerce";
 import { useCart } from "./cart-provider";
 import { Badge, Icon, Card } from "./ui";
+import { ExpiryCountdown } from "./expiry-countdown";
 import { ProductCard, SectionHeading } from "./marketplace";
 import { ProductGallery } from "./product-gallery";
 import { ProductBreadcrumbs } from "./product-breadcrumbs";
@@ -38,12 +39,10 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   const maxQuantity = product.remainingStock;
   const savings = productRepository.calculateSavings(product);
   const discountPercentage = productRepository.calculateDiscountPercentage(product);
-  const expiry = product.expiryDate
-    ? new Date(product.expiryDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
-    : null;
+  const expiryValue = product.expiry_date ?? product.expiryDate ?? null;
   const pricing = computeSuggestedPrice({
     original_price: product.originalPrice,
-    expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+    expiry_date: expiryValue,
     demand_level: product.demand_level ?? "medium",
     stock: product.remainingStock,
     price_floor: product.price_floor ?? 0,
@@ -107,8 +106,14 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
           </div>
 
           <div className="detail-facts">
-            {expiry && <span><Icon name="leaf" size={17} /> Best before {expiry}</span>}
-            {!expiry && <span><Icon name="spark" size={17} /> Clearance offer</span>}
+            {expiryValue ? (
+              <span className="detail-expiry">
+                <Icon name="leaf" size={17} />
+                <ExpiryCountdown expiryDate={expiryValue} />
+              </span>
+            ) : (
+              <span><Icon name="spark" size={17} /> Clearance offer</span>
+            )}
             <span className={product.status === "sold-out" || maxQuantity <= 5 ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
           </div>
 
