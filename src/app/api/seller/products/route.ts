@@ -159,29 +159,12 @@ export async function POST(request: NextRequest) {
     const selectColumns =
       "id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, demand_level, price_floor, created_at";
 
-    // Never block product creation on embedding model download/inference.
-    const embedding = await tryGenerateEmbedding(
-      productEmbeddingText(basePayload.name, basePayload.description),
-    );
-
-    let insertResult = await supabase
+    // Create the product first so the Add button never hangs on model download.
+    const insertResult = await supabase
       .from("products")
-      .insert(embedding ? { ...basePayload, embedding } : basePayload)
+      .insert(basePayload)
       .select(selectColumns)
       .single();
-
-    // If embedding column/type is the problem, retry without it.
-    if (insertResult.error && embedding) {
-      console.warn(
-        "Seller product insert with embedding failed — retrying without embedding:",
-        insertResult.error,
-      );
-      insertResult = await supabase
-        .from("products")
-        .insert(basePayload)
-        .select(selectColumns)
-        .single();
-    }
 
     if (insertResult.error) {
       console.error("Seller product create error:", insertResult.error);
@@ -190,6 +173,22 @@ export async function POST(request: NextRequest) {
         { status: 500 },
       );
     }
+
+    // Best-effort embedding after insert (timeout-safe, never fails the create).
+    const productId = insertResult.data.id;
+    void (async () => {
+      const embedding = await tryGenerateEmbedding(
+        productEmbeddingText(basePayload.name, basePayload.description),
+      );
+      if (!embedding) return;
+      const { error: embeddingError } = await supabase
+        .from("products")
+        .update({ embedding })
+        .eq("id", productId);
+      if (embeddingError) {
+        console.warn("Seller product embedding update skipped:", embeddingError);
+      }
+    })();
 
     return NextResponse.json(insertResult.data, { status: 201 });
   } catch (error) {
