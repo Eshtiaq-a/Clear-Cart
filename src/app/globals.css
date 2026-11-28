@@ -290,6 +290,14 @@ input:focus-visible {
   font-weight: 800;
   padding: 3px 8px;
 }
+.seller-ai-fallback {
+  background: #fff6ef;
+  border: 1px solid #f0d2c0;
+  border-radius: 8px;
+  color: #8a4b32 !important;
+  font-weight: 600;
+  padding: 8px 10px;
+}
 .seller-ai-panel p,
 .price-fairness-panel p {
   color: var(--muted);

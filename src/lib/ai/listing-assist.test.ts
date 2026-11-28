@@ -18,6 +18,19 @@ describe("AI listing assist (rules fallback)", () => {
     assert.ok(result.listing_tips.length >= 2);
   });
 
+  it("classifies MacBook as laptops and avoids food-expiry wording", () => {
+    const result = buildRuleBasedListingAssist({
+      name: "MacBook Air M5",
+      original_price: 120000,
+      stock: 2,
+      stock_unit: "piece",
+    });
+
+    assert.equal(result.suggested_category, "Laptops & Computers");
+    assert.match(result.description, /MacBook Air M5/);
+    assert.doesNotMatch(result.description, /near-expiry stock rescued/);
+  });
+
   it("flags missing expiry and empty stock", () => {
     const result = buildRuleBasedListingAssist({
       name: "Shirt",

@@ -150,7 +150,8 @@ export function SellerWorkspace({
       setSuccess(
         assist.source === "gemini"
           ? "AI listing draft filled with Gemini."
-          : "AI listing draft filled (local pricing/listing engine).",
+          : (assist.fallbackReason
+            || "AI listing draft filled with local engine (Gemini not active)."),
       );
     } catch (caughtError) {
       console.error("Listing assist error:", caughtError);
@@ -526,9 +527,14 @@ export function SellerWorkspace({
                     {listingAssist.source === "gemini" ? "Gemini" : "Local AI engine"}
                   </span>
                 </strong>
+                {listingAssist.source !== "gemini" && listingAssist.fallbackReason && (
+                  <p className="seller-ai-fallback">{listingAssist.fallbackReason}</p>
+                )}
                 {listingAssist.quality_flags.length > 0 ? (
                   <ul>
-                    {listingAssist.quality_flags.map((flag) => <li key={flag}>{flag}</li>)}
+                    {listingAssist.quality_flags
+                      .filter((flag) => flag !== listingAssist.fallbackReason)
+                      .map((flag) => <li key={flag}>{flag}</li>)}
                   </ul>
                 ) : (
                   <p>Listing looks solid — ready to publish.</p>

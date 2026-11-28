@@ -5,10 +5,16 @@ type GeminiContent = {
   error?: { message?: string };
 };
 
-const DEFAULT_MODEL = "gemini-2.0-flash";
+const DEFAULT_MODELS = [
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+  "gemini-1.5-flash-latest",
+  "gemini-flash-latest",
+];
 
 export function getGeminiApiKey(): string | null {
   const key = process.env.GEMINI_API_KEY?.trim()
+    || process.env.GOOGLE_API_KEY?.trim()
     || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()
     || "";
   return key || null;
@@ -18,14 +24,20 @@ export function isGeminiConfigured(): boolean {
   return Boolean(getGeminiApiKey());
 }
 
-export async function generateGeminiText(
-  prompt: string,
-  options?: { temperature?: number; model?: string },
-): Promise<string | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
+function modelCandidates(preferred?: string): string[] {
+  const fromEnv = process.env.GEMINI_MODEL?.trim();
+  const list = [preferred, fromEnv, ...DEFAULT_MODELS].filter(
+    (value): value is string => Boolean(value),
+  );
+  return [...new Set(list)];
+}
 
-  const model = options?.model || process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+async function callGeminiModel(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  temperature: number,
+): Promise<string> {
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
     + `?key=${encodeURIComponent(apiKey)}`;
@@ -36,7 +48,7 @@ export async function generateGeminiText(
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: options?.temperature ?? 0.4,
+        temperature,
         maxOutputTokens: 1024,
       },
     }),
@@ -45,7 +57,7 @@ export async function generateGeminiText(
   const payload = await response.json().catch(() => null) as GeminiContent | null;
   if (!response.ok) {
     const message = payload?.error?.message || `Gemini request failed (${response.status})`;
-    throw new Error(message);
+    throw new Error(`${model}: ${message}`);
   }
 
   const text = payload?.candidates?.[0]?.content?.parts
@@ -53,7 +65,32 @@ export async function generateGeminiText(
     .join("")
     .trim();
 
-  return text || null;
+  if (!text) {
+    throw new Error(`${model}: empty response`);
+  }
+  return text;
+}
+
+export async function generateGeminiText(
+  prompt: string,
+  options?: { temperature?: number; model?: string },
+): Promise<string | null> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+
+  const temperature = options?.temperature ?? 0.4;
+  const models = modelCandidates(options?.model);
+  const errors: string[] = [];
+
+  for (const model of models) {
+    try {
+      return await callGeminiModel(apiKey, model, prompt, temperature);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  throw new Error(errors[0] || "Gemini request failed");
 }
 
 export function extractJsonObject<T>(text: string): T | null {
