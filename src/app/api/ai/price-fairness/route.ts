@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { assessPriceFairness } from "@/lib/ai/price-fairness";
 
 export async function POST(request: NextRequest) {
   try {
+    // Ensure GEMINI_API_KEY is read at request time, not build/prerender time.
+    await connection();
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "Product";
     const originalPrice = Number(body?.original_price);

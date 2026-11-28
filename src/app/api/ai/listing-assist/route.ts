@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { assistListing } from "@/lib/ai/listing-assist";
 
 export async function POST(request: NextRequest) {
   try {
+    // Ensure GEMINI_API_KEY is read at request time, not build/prerender time.
+    await connection();
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     if (!name) {
