@@ -5,14 +5,13 @@ type GeminiContent = {
   error?: { message?: string };
 };
 
+/** Prefer one current fast model; one backup only if the first is unavailable. */
 const DEFAULT_MODELS = [
-  "gemini-3.8-flash",
   "gemini-2.5-flash",
-  "gemini-2.0-flash",
   "gemini-flash-latest",
-  "gemini-1.5-flash-latest",
-  "gemini-1.5-flash",
 ];
+
+const REQUEST_TIMEOUT_MS = 8_000;
 
 export function getGeminiApiKey(): string | null {
   const key = process.env.GEMINI_API_KEY?.trim()
@@ -31,7 +30,7 @@ function modelCandidates(preferred?: string): string[] {
   const list = [preferred, fromEnv, ...DEFAULT_MODELS].filter(
     (value): value is string => Boolean(value),
   );
-  return [...new Set(list)];
+  return [...new Set(list)].slice(0, 2);
 }
 
 async function callGeminiModel(
@@ -44,33 +43,46 @@ async function callGeminiModel(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
     + `?key=${encodeURIComponent(apiKey)}`;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: 1024,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const payload = await response.json().catch(() => null) as GeminiContent | null;
-  if (!response.ok) {
-    const message = payload?.error?.message || `Gemini request failed (${response.status})`;
-    throw new Error(`${model}: ${message}`);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens: 512,
+        },
+      }),
+    });
+
+    const payload = await response.json().catch(() => null) as GeminiContent | null;
+    if (!response.ok) {
+      const message = payload?.error?.message || `Gemini request failed (${response.status})`;
+      throw new Error(`${model}: ${message}`);
+    }
+
+    const text = payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || "")
+      .join("")
+      .trim();
+
+    if (!text) {
+      throw new Error(`${model}: empty response`);
+    }
+    return text;
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`${model}: timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-
-  const text = payload?.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || "")
-    .join("")
-    .trim();
-
-  if (!text) {
-    throw new Error(`${model}: empty response`);
-  }
-  return text;
 }
 
 export async function generateGeminiText(
@@ -80,7 +92,7 @@ export async function generateGeminiText(
   const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
 
-  const temperature = options?.temperature ?? 0.4;
+  const temperature = options?.temperature ?? 0.35;
   const models = modelCandidates(options?.model);
   const errors: string[] = [];
 

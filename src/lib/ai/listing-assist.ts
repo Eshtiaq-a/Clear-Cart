@@ -190,28 +190,16 @@ export async function assistListing(input: ListingAssistInput): Promise<ListingA
     );
   }
 
-  const prompt = `You are LastCall's AI listing assistant for a Bangladesh clearance marketplace (BDT, Dhaka-first).
-Write a useful product listing description for sellers.
-Return ONLY valid JSON with keys:
-description (string, 2-4 sentences, English, specific to the product, honest, no medical claims; for electronics mention category/use, not food expiry language),
-suggested_category (one of: ${categoryNames.join(" | ")}),
-demand_level ("low"|"medium"|"high"),
-listing_tips (array of 2-4 short tips),
-quality_flags (array of short warnings; empty if listing looks solid).
-
-Product draft:
-name: ${input.name}
-category: ${input.category || ""}
-description: ${input.description || ""}
-original_price_bdt: ${input.original_price ?? ""}
-stock: ${input.stock ?? ""}
-stock_unit: ${input.stock_unit || "piece"}
-expiry_date: ${input.expiry_date || ""}
-demand_level: ${input.demand_level || ""}
-`;
+  const prompt = `LastCall clearance marketplace (Bangladesh, BDT). Return ONLY JSON:
+{"description":"2 short English sentences, product-specific","suggested_category":"one of: ${categoryNames.join(" | ")}","demand_level":"low|medium|high","listing_tips":["tip1","tip2"],"quality_flags":[]}
+For electronics do not use food-expiry wording.
+Product: name=${input.name}; category=${input.category || ""}; price=${input.original_price ?? ""}; stock=${input.stock ?? ""} ${input.stock_unit || "piece"}; expiry=${input.expiry_date || ""}; demand=${input.demand_level || ""}`;
 
   try {
-    const text = await generateGeminiText(prompt, { temperature: 0.35 });
+    const text = await generateGeminiText(prompt, {
+      temperature: 0.3,
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+    });
     if (!text) {
       return buildRuleBasedListingAssist(input, "Gemini returned an empty response.");
     }
