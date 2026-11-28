@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Product } from "@/data/products";
+import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
 import { productRepository } from "@/lib/products";
 import { getWishlist, recordRecentlyViewed, setWishlist } from "@/lib/demo-commerce";
 import { useCart } from "./cart-provider";
 import { Badge, Icon, Card } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
+import { PriceFairnessPanel } from "./price-fairness-panel";
 import { ProductCard, SectionHeading } from "./marketplace";
 import { ProductGallery } from "./product-gallery";
 import { ProductBreadcrumbs } from "./product-breadcrumbs";
@@ -22,10 +24,42 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   const [saved, setSaved] = useState(() => getWishlist().includes(product.id));
   const [added, setAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
 
   useEffect(() => {
     recordRecentlyViewed(product.id);
   }, [product.id]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadFairness() {
+      try {
+        const response = await fetch("/api/ai/price-fairness", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: product.name,
+            category: product.category,
+            original_price: product.originalPrice,
+            discounted_price: product.currentPrice,
+            expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+            demand_level: product.demand_level ?? "medium",
+            stock: product.remainingStock,
+            price_floor: product.price_floor ?? 0,
+          }),
+        });
+        if (!response.ok) return;
+        const body = await response.json() as PriceFairnessResult;
+        if (active) setFairness(body);
+      } catch (caughtError) {
+        console.warn("Product fairness check skipped:", caughtError);
+      }
+    }
+    loadFairness();
+    return () => {
+      active = false;
+    };
+  }, [product]);
 
   useEffect(() => {
     const syncWishlist = () => setSaved(getWishlist().includes(product.id));
@@ -117,20 +151,30 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             <span className={product.status === "sold-out" || maxQuantity <= (stockUnit === "kg" ? 2 : 5) ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
           </div>
 
-          <div className="savings-explanation"><span>Why this price?</span><p>You save {productRepository.formatPrice(savings)} at this deal price. This helps quality surplus inventory stay in use.</p></div>
-          <details className="pricing-explanation">
-            <summary>Why this price?</summary>
-            {pricing.blocked ? (
-              <p>{pricing.blockedReason}</p>
-            ) : (
-              <>
-                <small className="pricing-estimate-label">Estimate — not a guarantee</small>
-                <ul>
-                  {pricing.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
-              </>
-            )}
-          </details>
+          <div className="savings-explanation">
+            <span>Why this price?</span>
+            <p>
+              You save {productRepository.formatPrice(savings)} at this deal price.
+              This helps quality surplus inventory stay in use.
+            </p>
+          </div>
+          {fairness ? (
+            <PriceFairnessPanel fairness={fairness} formatCurrency={productRepository.formatPrice} />
+          ) : (
+            <details className="pricing-explanation">
+              <summary>AI pricing reasons</summary>
+              {pricing.blocked ? (
+                <p>{pricing.blockedReason}</p>
+              ) : (
+                <>
+                  <small className="pricing-estimate-label">Estimate — not a guarantee</small>
+                  <ul>
+                    {pricing.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                  </ul>
+                </>
+              )}
+            </details>
+          )}
 
           {!expired && product.status !== "sold-out" && maxQuantity > 0 ? (
             <div className="purchase-row">

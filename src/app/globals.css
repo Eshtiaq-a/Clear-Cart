@@ -255,6 +255,87 @@ input:focus-visible {
 .pricing-suggestion strong { color: var(--forest); font-size: 14px; }
 .pricing-suggestion span { color: var(--muted); font-size: 11px; line-height: 1.45; }
 .pricing-suggestion .button { justify-self: start; margin-top: 6px; min-height: 38px; }
+.seller-ai-actions,
+.seller-ai-panel,
+.price-fairness-panel {
+  grid-column: 1 / -1;
+}
+.seller-ai-actions {
+  display: grid;
+  gap: 6px;
+}
+.seller-ai-panel,
+.price-fairness-panel {
+  background: linear-gradient(180deg, #eef8f3 0%, var(--cloud) 100%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.seller-ai-panel strong,
+.price-fairness-head strong {
+  align-items: center;
+  color: var(--forest);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px;
+}
+.seller-ai-source {
+  background: var(--mint);
+  border-radius: 999px;
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+}
+.seller-ai-panel p,
+.price-fairness-panel p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+.seller-ai-panel ul,
+.price-fairness-panel ul,
+.seller-ai-tips {
+  color: var(--muted);
+  display: grid;
+  font-size: 12px;
+  gap: 5px;
+  line-height: 1.45;
+  margin: 0;
+  padding-left: 18px;
+}
+.price-fairness-head .eyebrow {
+  margin: 0;
+}
+.price-fairness-meta {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.price-fairness-meta span {
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 700;
+}
+.price-fairness-meta small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.price-fairness-panel .button {
+  justify-self: start;
+  margin-top: 4px;
+  min-height: 38px;
+}
+.price-fairness-panel.tone-good-deal { border-color: #9fd6b8; }
+.price-fairness-panel.tone-too-high,
+.price-fairness-panel.tone-blocked { border-color: #f0b4a4; }
+.price-fairness-panel.tone-aggressive { border-color: #e2d39a; }
 .pricing-explanation { background: var(--mint); border-radius: 10px; margin-bottom: 20px; padding: 12px 14px; }
 .pricing-explanation summary { color: var(--forest); cursor: pointer; font-size: 12px; font-weight: 800; }
 .pricing-explanation ul { color: var(--muted); display: grid; font-size: 12px; gap: 6px; line-height: 1.45; margin: 10px 0 0; padding-left: 18px; }
@@ -279,6 +360,9 @@ input:focus-visible {
   .seller-form label:nth-of-type(2),
   .seller-form .pricing-suggestion,
   .seller-form .seller-image-field,
+  .seller-form .seller-ai-actions,
+  .seller-form .seller-ai-panel,
+  .seller-form .price-fairness-panel,
   .seller-submit { grid-column: auto; }
   .seller-product-row { grid-template-columns: 72px 1fr; }
   .seller-product-pricing { text-align: left; }

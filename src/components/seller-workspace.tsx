@@ -1,8 +1,11 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PriceFairnessPanel } from "@/components/price-fairness-panel";
 import { marketplaceCategories } from "@/data/categories";
+import type { ListingAssistResult } from "@/lib/ai/listing-assist";
+import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
 import { getDemoCatalog } from "@/lib/demo-catalog";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import {
@@ -53,6 +56,9 @@ export function SellerWorkspace({
   const [success, setSuccess] = useState("");
   const [isActivating, setIsActivating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAssisting, setIsAssisting] = useState(false);
+  const [listingAssist, setListingAssist] = useState<ListingAssistResult | null>(null);
+  const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [form, setForm] = useState({
@@ -107,6 +113,103 @@ export function SellerWorkspace({
   function updateField(field: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
   }
+
+  async function generateListingWithAi() {
+    setError("");
+    if (!form.name.trim()) {
+      setError("Enter a product name first, then generate with AI.");
+      return;
+    }
+    setIsAssisting(true);
+    try {
+      const response = await fetch("/api/ai/listing-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          category: form.category.trim(),
+          description: form.description.trim(),
+          original_price: form.original_price,
+          stock: form.stock,
+          stock_unit: form.stock_unit,
+          expiry_date: form.expiry_date,
+          demand_level: form.demand_level,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error || "Unable to generate listing help");
+      }
+      const assist = body as ListingAssistResult;
+      setListingAssist(assist);
+      setForm((current) => ({
+        ...current,
+        description: assist.description,
+        category: assist.suggested_category || current.category,
+        demand_level: assist.demand_level,
+      }));
+      setSuccess(
+        assist.source === "gemini"
+          ? "AI listing draft filled with Gemini."
+          : "AI listing draft filled (local pricing/listing engine).",
+      );
+    } catch (caughtError) {
+      console.error("Listing assist error:", caughtError);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to generate listing help");
+    } finally {
+      setIsAssisting(false);
+    }
+  }
+
+  useEffect(() => {
+    const originalPrice = Number(form.original_price);
+    const discountedPrice = Number(form.discounted_price);
+    if (
+      !Number.isFinite(originalPrice)
+      || originalPrice <= 0
+      || !Number.isFinite(discountedPrice)
+      || discountedPrice < 0
+      || !form.expiry_date
+    ) {
+      setFairness(null);
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/ai/price-fairness", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: form.name.trim() || "Draft product",
+            category: form.category.trim(),
+            original_price: originalPrice,
+            discounted_price: discountedPrice,
+            expiry_date: form.expiry_date,
+            demand_level: form.demand_level,
+            stock: form.stock,
+            price_floor: form.price_floor.trim() === "" ? 0 : Number(form.price_floor),
+          }),
+        });
+        if (!response.ok) return;
+        const body = await response.json() as PriceFairnessResult;
+        setFairness(body);
+      } catch (caughtError) {
+        console.warn("Price fairness check skipped:", caughtError);
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    form.name,
+    form.category,
+    form.original_price,
+    form.discounted_price,
+    form.expiry_date,
+    form.demand_level,
+    form.stock,
+    form.price_floor,
+  ]);
 
   function clearImageSelection() {
     setImageFile(null);
@@ -255,6 +358,8 @@ export function SellerWorkspace({
         price_floor: "",
       });
       clearImageSelection();
+      setListingAssist(null);
+      setFairness(null);
       setSuccess("Product added successfully.");
       await loadProducts();
       router.refresh();
@@ -403,6 +508,11 @@ export function SellerWorkspace({
 
           <h2 className="seller-form-heading">Add a product</h2>
           <aside className="seller-guide" aria-label="Pricing guide">
+            <strong>AI on this form</strong>
+            <p>
+              Use <em>Generate with AI</em> to draft the listing description, category, and demand signal.
+              Price fairness checks your discount against the expiry-aware AI pricing curve.
+            </p>
             <strong>How suggested price works</strong>
             <p>
               LastCall starts from your original price, then applies a discount from days left until expiry
@@ -417,7 +527,40 @@ export function SellerWorkspace({
           </aside>
           <form className="seller-form" onSubmit={createProduct} noValidate>
             <label>Name<input value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Product name" /></label>
+            <div className="seller-ai-actions">
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={generateListingWithAi}
+                disabled={isAssisting || isSubmitting}
+              >
+                {isAssisting ? "Generating with AI..." : "Generate with AI"}
+              </button>
+              <small className="field-hint">
+                Fills description, category, and demand from the product name and expiry details.
+              </small>
+            </div>
             <label>Description<textarea value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Short product description" /></label>
+            {listingAssist && (
+              <div className="seller-ai-panel" aria-live="polite">
+                <strong>
+                  AI listing check
+                  <span className="seller-ai-source">
+                    {listingAssist.source === "gemini" ? "Gemini" : "Local AI engine"}
+                  </span>
+                </strong>
+                {listingAssist.quality_flags.length > 0 ? (
+                  <ul>
+                    {listingAssist.quality_flags.map((flag) => <li key={flag}>{flag}</li>)}
+                  </ul>
+                ) : (
+                  <p>Listing looks solid — ready to publish.</p>
+                )}
+                <ul className="seller-ai-tips">
+                  {listingAssist.listing_tips.map((tip) => <li key={tip}>{tip}</li>)}
+                </ul>
+              </div>
+            )}
             <label>
               Category
               <input
@@ -465,6 +608,13 @@ export function SellerWorkspace({
                   </>
                 )}
               </div>
+            )}
+            {fairness && (
+              <PriceFairnessPanel
+                fairness={fairness}
+                formatCurrency={formatCurrency}
+                onUseSuggested={(price) => updateField("discounted_price", String(price))}
+              />
             )}
             <label className="seller-stock-field">
               Stock

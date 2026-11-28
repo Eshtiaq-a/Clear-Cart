@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from "next/server";
+import { assistListing } from "@/lib/ai/listing-assist";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    if (!name) {
+      return NextResponse.json({ error: "Product name is required for AI listing help." }, { status: 400 });
+    }
+
+    const result = await assistListing({
+      name,
+      category: typeof body.category === "string" ? body.category : undefined,
+      description: typeof body.description === "string" ? body.description : undefined,
+      original_price: body.original_price === "" || body.original_price == null
+        ? undefined
+        : Number(body.original_price),
+      stock: body.stock === "" || body.stock == null ? undefined : Number(body.stock),
+      stock_unit: body.stock_unit === "kg" ? "kg" : "piece",
+      expiry_date: typeof body.expiry_date === "string" ? body.expiry_date : null,
+      demand_level: typeof body.demand_level === "string" ? body.demand_level : undefined,
+    });
+
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("Listing assist error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Unable to generate listing help" },
+      { status: 500 },
+    );
+  }
+}
