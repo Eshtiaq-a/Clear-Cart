@@ -95,18 +95,51 @@ export function SellerWorkspace({
     setError("");
     setIsSubmitting(true);
     try {
+      const originalPrice = Number(form.original_price);
+      const discountedPrice = Number(form.discounted_price);
+      const stockValue = Number(form.stock);
+      const priceFloor = Number(form.price_floor);
+
+      if (
+        !form.name.trim()
+        || !form.description.trim()
+        || !form.category.trim()
+        || !form.image_url.trim()
+        || !form.expiry_date
+        || !Number.isFinite(originalPrice)
+        || !Number.isFinite(discountedPrice)
+        || !Number.isFinite(stockValue)
+        || !Number.isInteger(stockValue)
+        || !Number.isFinite(priceFloor)
+        || originalPrice <= 0
+        || discountedPrice < 0
+        || discountedPrice > originalPrice
+        || stockValue < 0
+        || priceFloor < 0
+      ) {
+        throw new Error(
+          "Check required fields: prices must be valid, discounted price cannot exceed original, and stock must be a whole number.",
+        );
+      }
+
       const response = await fetch("/api/seller/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form,
-          original_price: Number(form.original_price),
-          discounted_price: Number(form.discounted_price),
-          stock: Number(form.stock),
+          name: form.name.trim(),
+          description: form.description.trim(),
+          category: form.category.trim(),
+          image_url: form.image_url.trim(),
+          expiry_date: form.expiry_date,
+          demand_level: form.demand_level,
+          original_price: originalPrice,
+          discounted_price: discountedPrice,
+          stock: stockValue,
+          price_floor: priceFloor,
         }),
       });
+      const body = await response.json().catch(() => null);
       if (!response.ok) {
-        const body = await response.json().catch(() => null);
         throw new Error(body?.error || "Unable to create product");
       }
       setForm({
