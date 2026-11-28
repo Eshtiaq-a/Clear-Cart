@@ -9,6 +9,7 @@ import { getWishlist, setWishlist } from "@/lib/demo-commerce";
 import { useCart } from "./cart-provider";
 import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
+import { ExpiryCountdown } from "./expiry-countdown";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
@@ -83,7 +84,10 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
         </div>
         <div className="product-foot">
           <span className={product.remainingStock <= 5 ? "stock-urgent" : ""}>{stockLabel}</span>
-          {product.expiryDate && <span>Best before {new Date(product.expiryDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+          <ExpiryCountdown
+            expiryDate={product.expiry_date ?? product.expiryDate}
+            compact
+          />
         </div>
         <button className="card-add-button" type="button" onClick={handleAddToCart} disabled={isAdding || product.status === "sold-out" || product.remainingStock <= 0}>
           <Icon name="bag" size={16} />
