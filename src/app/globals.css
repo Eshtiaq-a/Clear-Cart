@@ -24,11 +24,11 @@
 
 /* Scale the whole UI up without redesigning layouts or tokens. */
 html {
-  zoom: 1.14;
+  zoom: 1.22;
 }
 @supports not (zoom: 1) {
   html {
-    font-size: 114%;
+    font-size: 122%;
   }
 }
 
