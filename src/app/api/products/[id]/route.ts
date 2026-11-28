@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getDemoProductById } from "@/lib/demo-catalog";
 import { getPublicSupabaseConfig } from "@/lib/supabase/config";
 import type { Product } from "@/data/products";
 
@@ -7,8 +8,9 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
+
   try {
-    const { id } = await params;
     const { url, anonKey } = getPublicSupabaseConfig();
     const supabase = createClient(url, anonKey);
     const { data, error } = await supabase
@@ -18,11 +20,23 @@ export async function GET(
       .maybeSingle();
 
     if (error) {
-      console.error("Supabase product detail error:", error);
+      console.error("Supabase product detail error — trying demo catalog:", error);
+      const demo = getDemoProductById(id);
+      if (demo) {
+        return NextResponse.json(demo, {
+          headers: { "x-lastcall-catalog": "demo-seed" },
+        });
+      }
       return NextResponse.json({ error: "Unable to load product" }, { status: 500 });
     }
 
     if (!data) {
+      const demo = getDemoProductById(id);
+      if (demo) {
+        return NextResponse.json(demo, {
+          headers: { "x-lastcall-catalog": "demo-seed" },
+        });
+      }
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
@@ -59,9 +73,17 @@ export async function GET(
       price_floor: data.price_floor,
     };
 
-    return NextResponse.json(product);
+    return NextResponse.json(product, {
+      headers: { "x-lastcall-catalog": "supabase" },
+    });
   } catch (error) {
-    console.error("Unexpected product detail error:", error);
+    console.error("Unexpected product detail error — trying demo catalog:", error);
+    const demo = getDemoProductById(id);
+    if (demo) {
+      return NextResponse.json(demo, {
+        headers: { "x-lastcall-catalog": "demo-seed" },
+      });
+    }
     return NextResponse.json({ error: "Unable to load product" }, { status: 500 });
   }
 }
