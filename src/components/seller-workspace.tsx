@@ -15,7 +15,6 @@ import {
 } from "@/lib/product-image";
 import {
   assessSellerInventory,
-  assessSellerProductRisk,
   urgencyLabel,
 } from "@/lib/seller-risk";
 import {
@@ -163,17 +162,27 @@ export function SellerWorkspace({
 
   useEffect(() => {
     const originalPrice = Number(form.original_price);
-    const discountedPrice = Number(form.discounted_price);
-    if (
-      !Number.isFinite(originalPrice)
-      || originalPrice <= 0
-      || !Number.isFinite(discountedPrice)
-      || discountedPrice < 0
-      || !form.expiry_date
-    ) {
+    const priceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
+    if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !form.expiry_date || form.stock === "") {
       setFairness(null);
       return;
     }
+
+    const draftDiscounted = form.discounted_price.trim() === ""
+      ? null
+      : Number(form.discounted_price);
+    if (draftDiscounted !== null && (!Number.isFinite(draftDiscounted) || draftDiscounted < 0)) {
+      setFairness(null);
+      return;
+    }
+
+    const provisionalPrice = draftDiscounted ?? computeSuggestedPrice({
+      original_price: originalPrice,
+      expiry_date: form.expiry_date,
+      demand_level: form.demand_level,
+      stock: Number(form.stock),
+      price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
+    }).suggestedPrice;
 
     const timer = window.setTimeout(async () => {
       try {
@@ -184,11 +193,11 @@ export function SellerWorkspace({
             name: form.name.trim() || "Draft product",
             category: form.category.trim(),
             original_price: originalPrice,
-            discounted_price: discountedPrice,
+            discounted_price: provisionalPrice,
             expiry_date: form.expiry_date,
             demand_level: form.demand_level,
             stock: form.stock,
-            price_floor: form.price_floor.trim() === "" ? 0 : Number(form.price_floor),
+            price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
           }),
         });
         if (!response.ok) return;
@@ -409,32 +418,6 @@ export function SellerWorkspace({
       maximumFractionDigits: 0,
     }).format(value);
 
-  const showSuggestedPrice =
-    form.original_price !== ""
-    && form.expiry_date !== ""
-    && form.stock !== "";
-  const draftPriceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
-  const suggestedPricing = showSuggestedPrice
-    ? computeSuggestedPrice({
-        original_price: Number(form.original_price),
-        expiry_date: form.expiry_date,
-        demand_level: form.demand_level,
-        stock: Number(form.stock),
-        price_floor: Number.isFinite(draftPriceFloor) ? draftPriceFloor : 0,
-      })
-    : null;
-  const draftRisk = showSuggestedPrice
-    ? assessSellerProductRisk({
-        id: "draft",
-        name: form.name || "New product",
-        original_price: Number(form.original_price),
-        stock: Number(form.stock),
-        expiry_date: form.expiry_date,
-        demand_level: form.demand_level as "low" | "medium" | "high",
-        price_floor: Number.isFinite(draftPriceFloor) ? draftPriceFloor : 0,
-      })
-    : null;
-
   return (
     <section className="container page-section">
       <div className="page-intro">
@@ -513,12 +496,6 @@ export function SellerWorkspace({
               Use <em>Generate with AI</em> to draft the listing description, category, and demand signal.
               Price fairness checks your discount against the expiry-aware AI pricing curve.
             </p>
-            <strong>How suggested price works</strong>
-            <p>
-              LastCall starts from your original price, then applies a discount from days left until expiry
-              (about 10% when more than 7 days, 25% for 3–7 days, 40% for 0–2 days). High stock can add more discount;
-              low demand adds more, high demand reduces it. The result is clamped so it never goes below your price floor.
-            </p>
             <strong>What is price floor?</strong>
             <p>
               Your minimum selling price — the lowest amount you will accept. Example: original ৳500 with floor ৳300
@@ -580,42 +557,6 @@ export function SellerWorkspace({
             </label>
             <label>Original price (BDT)<input type="number" min="1" step="0.01" value={form.original_price} onChange={(event) => updateField("original_price", event.target.value)} placeholder="e.g. 500" /></label>
             <label>Discounted price (BDT)<input type="number" min="0" step="0.01" value={form.discounted_price} onChange={(event) => updateField("discounted_price", event.target.value)} placeholder="e.g. 350" /></label>
-            {suggestedPricing && (
-              <div className="pricing-suggestion" aria-live="polite">
-                {suggestedPricing.blocked ? (
-                  <>
-                    <strong>Pricing blocked</strong>
-                    <span>{suggestedPricing.blockedReason}</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>Suggested price: {formatCurrency(suggestedPricing.suggestedPrice)}</strong>
-                    <small className="pricing-estimate-label">Estimate — not a guarantee</small>
-                    <span>{suggestedPricing.discountPercent}% discount</span>
-                    {draftRisk && (
-                      <span className={`seller-risk-badge tone-${draftRisk.urgencyLevel}`}>
-                        {urgencyLabel(draftRisk.urgencyLevel)} · score {draftRisk.riskScore}
-                      </span>
-                    )}
-                    {suggestedPricing.reasons.map((reason) => <span key={reason}>{reason}</span>)}
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={() => updateField("discounted_price", String(suggestedPricing.suggestedPrice))}
-                    >
-                      Use suggested price
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-            {fairness && (
-              <PriceFairnessPanel
-                fairness={fairness}
-                formatCurrency={formatCurrency}
-                onUseSuggested={(price) => updateField("discounted_price", String(price))}
-              />
-            )}
             <label className="seller-stock-field">
               Stock
               <div className="seller-stock-controls">
@@ -638,6 +579,13 @@ export function SellerWorkspace({
               </div>
             </label>
             <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} /></label>
+            {fairness && (
+              <PriceFairnessPanel
+                fairness={fairness}
+                formatCurrency={formatCurrency}
+                onUseSuggested={(price) => updateField("discounted_price", String(price))}
+              />
+            )}
             <label>
               Demand level
               <select value={form.demand_level} onChange={(event) => updateField("demand_level", event.target.value)}>
