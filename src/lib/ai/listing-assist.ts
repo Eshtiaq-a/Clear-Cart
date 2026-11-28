@@ -198,7 +198,7 @@ Product: name=${input.name}; category=${input.category || ""}; price=${input.ori
   try {
     const text = await generateGeminiText(prompt, {
       temperature: 0.3,
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
     });
     if (!text) {
       return buildRuleBasedListingAssist(input, "Gemini returned an empty response.");

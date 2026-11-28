@@ -5,9 +5,9 @@ type GeminiContent = {
   error?: { message?: string };
 };
 
-/** Prefer one current fast model; one backup only if the first is unavailable. */
+/** Prefer the model Google currently exposes to new API keys. */
 const DEFAULT_MODELS = [
-  "gemini-2.5-flash",
+  "gemini-3.8-flash",
   "gemini-flash-latest",
 ];
 
