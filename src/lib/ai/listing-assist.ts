@@ -198,7 +198,7 @@ Product: name=${input.name}; category=${input.category || ""}; price=${input.ori
   try {
     const text = await generateGeminiText(prompt, {
       temperature: 0.3,
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     });
     if (!text) {
       return buildRuleBasedListingAssist(input, "Gemini returned an empty response.");
@@ -231,10 +231,9 @@ Product: name=${input.name}; category=${input.category || ""}; price=${input.ori
     };
   } catch (error) {
     console.warn("Gemini listing assist fell back to rules:", error);
-    const message = error instanceof Error ? error.message : "Gemini request failed";
     return buildRuleBasedListingAssist(
       input,
-      `Gemini failed (${message}). Using local listing engine instead.`,
+      "Gemini is busy right now — filled a local draft instead. Try Generate with AI again in a moment.",
     );
   }
 }

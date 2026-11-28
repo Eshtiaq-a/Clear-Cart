@@ -5,13 +5,18 @@ type GeminiContent = {
   error?: { message?: string };
 };
 
-/** Prefer the model Google currently exposes to new API keys. */
+/**
+ * Prefer faster Gemini 3 Flash-Lite models first.
+ * gemini-3.8-flash is valid for new keys but often overloaded on free tier.
+ */
 const DEFAULT_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
   "gemini-3.8-flash",
-  "gemini-flash-latest",
 ];
 
-const REQUEST_TIMEOUT_MS = 8_000;
+/** Free-tier Gemini can sit 10–20s under load; keep under typical Vercel maxDuration. */
+const REQUEST_TIMEOUT_MS = 22_000;
 
 export function getGeminiApiKey(): string | null {
   const key = process.env.GEMINI_API_KEY?.trim()
@@ -30,7 +35,24 @@ function modelCandidates(preferred?: string): string[] {
   const list = [preferred, fromEnv, ...DEFAULT_MODELS].filter(
     (value): value is string => Boolean(value),
   );
-  return [...new Set(list)].slice(0, 2);
+  return [...new Set(list)].slice(0, 3);
+}
+
+function buildRequestBody(prompt: string, temperature: number) {
+  return {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature,
+      maxOutputTokens: 384,
+    },
+  };
+}
+
+function extractText(payload: GeminiContent | null): string {
+  return payload?.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text || "")
+    .join("")
+    .trim() || "";
 }
 
 async function callGeminiModel(
@@ -39,9 +61,10 @@ async function callGeminiModel(
   prompt: string,
   temperature: number,
 ): Promise<string> {
+  // Streaming returns earlier under load than waiting for full generateContent.
   const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
-    + `?key=${encodeURIComponent(apiKey)}`;
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent`
+    + `?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -51,26 +74,47 @@ async function callGeminiModel(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature,
-          maxOutputTokens: 512,
-        },
-      }),
+      body: JSON.stringify(buildRequestBody(prompt, temperature)),
     });
 
-    const payload = await response.json().catch(() => null) as GeminiContent | null;
     if (!response.ok) {
+      const payload = await response.json().catch(() => null) as GeminiContent | null;
       const message = payload?.error?.message || `Gemini request failed (${response.status})`;
       throw new Error(`${model}: ${message}`);
     }
 
-    const text = payload?.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("")
-      .trim();
+    if (!response.body) {
+      throw new Error(`${model}: empty stream body`);
+    }
 
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split("\n");
+      buffer = chunks.pop() || "";
+
+      for (const line of chunks) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const payload = JSON.parse(data) as GeminiContent;
+          text += extractText(payload);
+        } catch {
+          // ignore partial SSE frames
+        }
+      }
+    }
+
+    text = text.trim();
     if (!text) {
       throw new Error(`${model}: empty response`);
     }
@@ -96,7 +140,25 @@ export async function generateGeminiText(
   const models = modelCandidates(options?.model);
   const errors: string[] = [];
 
-  for (const model of models) {
+  // Race the first two models so a slow/overloaded one does not block a faster sibling.
+  const primary = models.slice(0, 2);
+  if (primary.length > 0) {
+    try {
+      return await Promise.any(
+        primary.map((model) => callGeminiModel(apiKey, model, prompt, temperature)),
+      );
+    } catch (aggregate) {
+      if (aggregate instanceof AggregateError) {
+        for (const error of aggregate.errors) {
+          errors.push(error instanceof Error ? error.message : String(error));
+        }
+      } else {
+        errors.push(aggregate instanceof Error ? aggregate.message : String(aggregate));
+      }
+    }
+  }
+
+  for (const model of models.slice(2)) {
     try {
       return await callGeminiModel(apiKey, model, prompt, temperature);
     } catch (error) {
