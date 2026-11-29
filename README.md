@@ -21,7 +21,7 @@
 
 ## What it is
 
-LastCall helps sellers clear near-expiry and surplus stock before it becomes waste, and helps shoppers buy quality essentials at a fair discount (BDT, Dhaka-first, Cash on Delivery).
+Clear Cart helps sellers clear near-expiry and surplus stock before it becomes waste, and helps shoppers buy quality essentials at a fair discount (BDT, Dhaka-first, Cash on Delivery).
 
 ## Features
 
@@ -44,26 +44,16 @@ npm install
 cp .env.example .env.local
 ```
 
-Set in `.env.local` (and on Vercel for production):
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-GEMINI_API_KEY=
-```
-
 Run SQL migrations `001` → `005` from `migrations/` in the Supabase SQL Editor, then:
 
 ```bash
 npm run dev
-```
 
-Open [http://localhost:3000](http://localhost:3000).
 
 ## Team
 
-East West University, Bangladesh
+Carpe Diem
 
 ## License
 
-Private — all rights reserved by the LastCall team.
+Private — all rights reserved by the Carpe Diem team.
