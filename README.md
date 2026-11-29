@@ -2,7 +2,7 @@
   <img src="docs/assets/lastcall-readme-icon.jpg" alt="LastCall icon" width="96" />
 </p>
 
-<h1 align="center">LastCall</h1>
+<h1 align="center">Clear Cart</h1>
 
 <p align="center">
   <strong>Don't let it expire. Let it reach someone.</strong><br />
