@@ -58,7 +58,8 @@ Account statuses: `active` | `suspended` | `banned`. Suspend/ban blocks checkout
 2. Admin opens `/admin` → **Seller applications** → Approve or Reject.
 3. Approval sets `profiles.is_seller = true` and unlocks the seller dashboard.
 4. Rejection keeps the user as a customer and stores a rejection reason.
-5. Admins manage users at `/admin/users` (suspend/ban/flag/notes; Super Admins also promote).
+5. Admins manage users at `/admin/users` (suspend/ban/flag/notes).
+6. Super Admins open `/admin/admins` → **Add admin** (enter an existing user’s email) to grant Admin or Super Admin access.
 
 ## 5. Environment
 

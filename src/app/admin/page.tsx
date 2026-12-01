@@ -53,43 +53,154 @@ function formatMoney(value: number) {
   }).format(value || 0);
 }
 
-function TrendChart({ series }: { series: Overview["series"] }) {
-  const width = 720;
-  const height = 220;
-  const padX = 18;
-  const padY = 18;
+function DualTrendChart({ series }: { series: Overview["series"] }) {
+  const width = 760;
+  const height = 240;
+  const padX = 28;
+  const padY = 24;
   const maxRevenue = Math.max(...series.map((point) => point.revenue), 1);
+  const maxOrders = Math.max(...series.map((point) => point.orders), 1);
   const points = series.map((point, index) => {
     const x = series.length <= 1
       ? width / 2
       : padX + (index * (width - padX * 2)) / (series.length - 1);
-    const y = height - padY - ((point.revenue / maxRevenue) * (height - padY * 2));
-    return { x, y, ...point };
+    const revenueY = height - padY - ((point.revenue / maxRevenue) * (height - padY * 2));
+    const ordersY = height - padY - ((point.orders / maxOrders) * (height - padY * 2));
+    return { x, revenueY, ordersY, ...point };
   });
-  const line = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`).join(" ");
+  const revenueLine = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.revenueY}`).join(" ");
+  const ordersLine = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.ordersY}`).join(" ");
   const area = points.length
-    ? `${line} L${points[points.length - 1].x},${height - padY} L${points[0].x},${height - padY} Z`
+    ? `${revenueLine} L${points[points.length - 1].x},${height - padY} L${points[0].x},${height - padY} Z`
     : "";
   const labelEvery = Math.max(1, Math.ceil(series.length / 6));
 
   return (
-    <svg className="admin-trend-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Revenue trend">
-      <defs>
-        <linearGradient id="adminRevenueFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0e5c4e" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#0e5c4e" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      {area && <path d={area} fill="url(#adminRevenueFill)" />}
-      {line && <path d={line} fill="none" stroke="#0e5c4e" strokeWidth="3" strokeLinecap="round" />}
-      {points.map((point, index) => (
-        index % labelEvery === 0 || index === points.length - 1 ? (
-          <text key={point.date} x={point.x} y={height - 2} textAnchor="middle" className="admin-chart-axis">
-            {point.date.slice(5)}
-          </text>
-        ) : null
-      ))}
-    </svg>
+    <div className="admin-chart-block">
+      <svg className="admin-trend-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Revenue and orders trend">
+        <defs>
+          <linearGradient id="adminRevenueFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0e5c4e" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#0e5c4e" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {area && <path d={area} fill="url(#adminRevenueFill)" />}
+        {revenueLine && <path d={revenueLine} fill="none" stroke="#0e5c4e" strokeWidth="3" strokeLinecap="round" />}
+        {ordersLine && <path d={ordersLine} fill="none" stroke="#c45c26" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="5 4" />}
+        {points.map((point, index) => (
+          index % labelEvery === 0 || index === points.length - 1 ? (
+            <text key={point.date} x={point.x} y={height - 4} textAnchor="middle" className="admin-chart-axis">
+              {point.date.slice(5)}
+            </text>
+          ) : null
+        ))}
+      </svg>
+      <div className="admin-chart-legend">
+        <span><i className="legend-swatch legend-revenue" /> Revenue</span>
+        <span><i className="legend-swatch legend-orders" /> Orders</span>
+      </div>
+    </div>
+  );
+}
+
+function OrderStatusChart({
+  pending,
+  completed,
+  cancelled,
+  other,
+}: {
+  pending: number;
+  completed: number;
+  cancelled: number;
+  other: number;
+}) {
+  const slices = [
+    { label: "Pending / confirmed", value: pending, color: "#2f5aa8" },
+    { label: "Delivered", value: completed, color: "#0e5c4e" },
+    { label: "Cancelled", value: cancelled, color: "#c45c26" },
+    { label: "Other", value: other, color: "#8a9a94" },
+  ].filter((slice) => slice.value > 0);
+
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0) || 1;
+  const size = 180;
+  const radius = 68;
+  const cx = size / 2;
+  const cy = size / 2;
+  let angle = -Math.PI / 2;
+
+  const arcs = slices.map((slice) => {
+    const sweep = (slice.value / total) * Math.PI * 2;
+    const start = angle;
+    const end = angle + sweep;
+    angle = end;
+    const large = sweep > Math.PI ? 1 : 0;
+    const x1 = cx + radius * Math.cos(start);
+    const y1 = cy + radius * Math.sin(start);
+    const x2 = cx + radius * Math.cos(end);
+    const y2 = cy + radius * Math.sin(end);
+    return {
+      ...slice,
+      d: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`,
+      pct: Math.round((slice.value / total) * 100),
+    };
+  });
+
+  return (
+    <div className="admin-chart-block admin-donut-block">
+      <svg className="admin-donut-chart" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Order status breakdown">
+        {arcs.length === 0 ? (
+          <circle cx={cx} cy={cy} r={radius} fill="#e8eee9" />
+        ) : (
+          arcs.map((arc) => <path key={arc.label} d={arc.d} fill={arc.color} />)
+        )}
+        <circle cx={cx} cy={cy} r={36} fill="#f7faf8" />
+        <text x={cx} y={cy + 4} textAnchor="middle" className="admin-donut-total">{total}</text>
+      </svg>
+      <ul className="admin-chart-legend-list">
+        {arcs.map((arc) => (
+          <li key={arc.label}>
+            <span className="legend-dot" style={{ background: arc.color }} />
+            <span>{arc.label}</span>
+            <strong>{arc.value} · {arc.pct}%</strong>
+          </li>
+        ))}
+        {arcs.length === 0 && <li className="admin-muted">No orders in this range.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function BarChart({
+  items,
+  valueKey,
+  labelKey,
+  formatValue,
+}: {
+  items: Array<Record<string, string | number>>;
+  valueKey: string;
+  labelKey: string;
+  formatValue: (value: number) => string;
+}) {
+  const max = Math.max(...items.map((item) => Number(item[valueKey]) || 0), 1);
+  if (items.length === 0) {
+    return <p className="admin-muted">No data in this range.</p>;
+  }
+  return (
+    <div className="admin-bar-chart" role="img" aria-label="Bar chart">
+      {items.map((item) => {
+        const value = Number(item[valueKey]) || 0;
+        const width = Math.max(6, Math.round((value / max) * 100));
+        return (
+          <div key={String(item[labelKey])} className="admin-bar-row">
+            <span title={String(item[labelKey])}>{String(item[labelKey])}</span>
+            <div className="admin-bar-track">
+              <div className="admin-bar-fill" style={{ width: `${width}%` }} />
+            </div>
+            <strong>{formatValue(value)}</strong>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -148,6 +259,16 @@ export default function AdminOverviewPage() {
     ];
   }, [data]);
 
+  const otherOrders = data
+    ? Math.max(
+      0,
+      data.metrics.total_orders_in_range
+        - data.metrics.pending_orders
+        - data.metrics.completed_orders
+        - data.metrics.cancelled_orders,
+    )
+    : 0;
+
   return (
     <section className="admin-page">
       <header className="admin-page-head">
@@ -156,7 +277,10 @@ export default function AdminOverviewPage() {
           <h1>Marketplace control center</h1>
           <p>Live revenue, orders, sellers, and catalog health from your database.</p>
         </div>
-        <Link className="button button-secondary" href="/admin/applications">Review applications</Link>
+        <div className="admin-page-actions">
+          <Link className="button button-secondary" href="/admin/admins">Admin team</Link>
+          <Link className="button button-secondary" href="/admin/applications">Review applications</Link>
+        </div>
       </header>
 
       <div className="admin-toolbar admin-range-toolbar">
@@ -201,47 +325,46 @@ export default function AdminOverviewPage() {
             ))}
           </div>
 
-          <div className="admin-panel" style={{ marginBottom: 16 }}>
-            <h2>Revenue trend</h2>
-            <TrendChart series={data.series} />
-          </div>
-
-          <div className="admin-split">
+          <div className="admin-split admin-charts-row">
             <section className="admin-panel">
-              <h2>Top products</h2>
-              {data.top_products.length === 0 ? (
-                <p className="admin-muted">No sales in this range.</p>
-              ) : (
-                <ul className="admin-list">
-                  {data.top_products.map((item) => (
-                    <li key={item.product_id}>
-                      <div>
-                        <strong>{item.name}</strong>
-                        <span>{item.units} units</span>
-                      </div>
-                      <span>{formatMoney(item.revenue)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <h2>Revenue & sales trend</h2>
+              <DualTrendChart series={data.series} />
             </section>
             <section className="admin-panel">
-              <h2>Top sellers</h2>
-              {data.top_sellers.length === 0 ? (
-                <p className="admin-muted">No seller sales in this range.</p>
-              ) : (
-                <ul className="admin-list">
-                  {data.top_sellers.map((item) => (
-                    <li key={item.seller_id}>
-                      <div>
-                        <strong>{item.name || `${item.seller_id.slice(0, 8)}…`}</strong>
-                        <span>{item.orders} orders · {item.units} units</span>
-                      </div>
-                      <span>{formatMoney(item.revenue)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <h2>Order status mix</h2>
+              <OrderStatusChart
+                pending={data.metrics.pending_orders}
+                completed={data.metrics.completed_orders}
+                cancelled={data.metrics.cancelled_orders}
+                other={otherOrders}
+              />
+            </section>
+          </div>
+
+          <div className="admin-split" style={{ marginTop: 16 }}>
+            <section className="admin-panel">
+              <h2>Top products by revenue</h2>
+              <BarChart
+                items={data.top_products.map((item) => ({
+                  name: item.name,
+                  revenue: item.revenue,
+                }))}
+                labelKey="name"
+                valueKey="revenue"
+                formatValue={formatMoney}
+              />
+            </section>
+            <section className="admin-panel">
+              <h2>Top sellers by revenue</h2>
+              <BarChart
+                items={data.top_sellers.map((item) => ({
+                  name: item.name || `${item.seller_id.slice(0, 8)}…`,
+                  revenue: item.revenue,
+                }))}
+                labelKey="name"
+                valueKey="revenue"
+                formatValue={formatMoney}
+              />
             </section>
           </div>
 

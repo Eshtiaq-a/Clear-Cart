@@ -21,7 +21,7 @@ export default async function AccountPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, is_seller, is_admin, account_status")
+    .select("full_name, is_seller, is_admin, admin_role, account_status")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -63,7 +63,14 @@ export default async function AccountPage() {
             <Link href="/seller"><strong>Apply to sell</strong><span>Submit a seller application</span></Link>
           ) : null}
           {!isRestricted && profile?.is_admin === true && (
-            <Link href="/admin"><strong>Admin Dashboard</strong><span>Review sellers and catalog</span></Link>
+            <Link href="/admin">
+              <strong>
+                {("admin_role" in (profile || {}) && (profile as { admin_role?: string | null }).admin_role === "super_admin")
+                  ? "Super Admin Dashboard"
+                  : "Admin Dashboard"}
+              </strong>
+              <span>Manage marketplace, users, and sellers</span>
+            </Link>
           )}
         </div>
       </section>

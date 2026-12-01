@@ -8,6 +8,7 @@ const links = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/applications", label: "Seller applications" },
   { href: "/admin/users", label: "Users" },
+  { href: "/admin/admins", label: "Admin team", superOnly: false },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/orders", label: "Orders" },
 ];
@@ -15,12 +16,16 @@ const links = [
 export function AdminShell({
   children,
   adminName,
+  adminRole,
 }: {
   children: React.ReactNode;
   adminName?: string | null;
+  adminRole?: string | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isSuperAdmin = adminRole === "super_admin";
+  const roleLabel = isSuperAdmin ? "Super Admin" : "Admin";
 
   async function logout() {
     const supabase = createSupabaseBrowserClient();
@@ -34,7 +39,7 @@ export function AdminShell({
       <aside className="admin-sidebar" aria-label="Admin navigation">
         <div className="admin-brand">
           <Link href="/">Clear Cut</Link>
-          <span>Admin</span>
+          <span className={`admin-role-badge ${isSuperAdmin ? "is-super" : ""}`}>{roleLabel}</span>
         </div>
         <nav>
           {links.map((link) => {
@@ -48,7 +53,8 @@ export function AdminShell({
           })}
         </nav>
         <div className="admin-sidebar-foot">
-          <p>{adminName || "Admin"}</p>
+          <p>{adminName || roleLabel}</p>
+          <span className={`admin-role-badge ${isSuperAdmin ? "is-super" : ""}`}>{roleLabel}</span>
           <button type="button" onClick={logout}>Secure logout</button>
           <Link href="/">Back to storefront</Link>
         </div>

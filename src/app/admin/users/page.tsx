@@ -230,7 +230,11 @@ export default function AdminUsersPage() {
                   </td>
                   <td>
                     {item.is_admin
-                      ? (item.admin_role === "super_admin" ? "Super admin" : "Admin")
+                      ? (
+                        <span className={`admin-role-badge ${item.admin_role === "super_admin" ? "is-super" : ""}`}>
+                          {item.admin_role === "super_admin" ? "Super Admin" : "Admin"}
+                        </span>
+                      )
                       : item.is_seller ? "Seller" : "Customer"}
                   </td>
                   <td>
@@ -267,7 +271,14 @@ export default function AdminUsersPage() {
 
             <dl className="admin-review-grid">
               <div><dt>Status</dt><dd>{detail.profile.account_status || "active"}</dd></div>
-              <div><dt>Role</dt><dd>{detail.profile.is_admin ? detail.profile.admin_role || "admin" : detail.profile.is_seller ? "seller" : "customer"}</dd></div>
+              <div>
+                <dt>Role</dt>
+                <dd>
+                  {detail.profile.is_admin
+                    ? (detail.profile.admin_role === "super_admin" ? "Super Admin" : "Admin")
+                    : detail.profile.is_seller ? "Seller" : "Customer"}
+                </dd>
+              </div>
               <div><dt>Joined</dt><dd>{new Date(detail.profile.created_at).toLocaleString()}</dd></div>
               <div><dt>Last sign-in</dt><dd>{detail.profile.last_sign_in_at ? new Date(detail.profile.last_sign_in_at).toLocaleString() : "—"}</dd></div>
             </dl>
@@ -297,9 +308,9 @@ export default function AdminUsersPage() {
 
               {isSuperAdmin && (
                 <div>
-                  <p className="admin-muted">Super admin controls</p>
-                  <button className="button button-secondary" type="button" disabled={busy} onClick={() => void setAdminRole("admin")}>Make admin</button>
-                  <button className="button button-secondary" type="button" disabled={busy} onClick={() => void setAdminRole("super_admin")}>Make super admin</button>
+                  <p className="admin-muted">Super Admin controls — or use Admin team → Add admin</p>
+                  <button className="button button-secondary" type="button" disabled={busy} onClick={() => void setAdminRole("admin")}>Add as Admin</button>
+                  <button className="button button-secondary" type="button" disabled={busy} onClick={() => void setAdminRole("super_admin")}>Make Super Admin</button>
                   <button className="button button-ghost" type="button" disabled={busy} onClick={() => void setAdminRole("none")}>Revoke admin</button>
                 </div>
               )}
