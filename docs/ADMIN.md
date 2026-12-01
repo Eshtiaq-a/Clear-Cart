@@ -22,7 +22,7 @@ Also run:
 
 3. `migrations/010_admin_marketplace_control.sql`
 
-Migration 010 adds account status (`active` / `suspended` / `banned`), admin roles (`admin` / `super_admin`), internal notes/flags, order status management, and the Super-Admin-only `admin_set_admin_role` RPC.
+Migration 010 adds account status (`active` / `suspended` / `banned`), admin roles (`admin` / `super_admin`), internal notes/flags, order status management, the Super-Admin-only `admin_set_admin_role` RPC, and admin product archive/restore.
 
 ## 2. Provision the first admin (secure)
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/admin-data";
+import { requirePermission } from "@/lib/admin-permissions";
 import { requireAdmin, requireSuperAdmin } from "@/lib/authz";
 
 export async function GET() {
@@ -51,6 +52,10 @@ export async function POST(request: NextRequest) {
     const authz = await requireSuperAdmin();
     if (!authz.ok) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
+    const permitted = requirePermission(authz.profile.admin_role, "admin_management");
+    if (!permitted.ok) {
+      return NextResponse.json({ error: permitted.error }, { status: 403 });
     }
 
     const body = await request.json().catch(() => null);

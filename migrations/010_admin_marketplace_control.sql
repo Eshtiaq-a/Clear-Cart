@@ -470,3 +470,61 @@ $$;
 revoke all on function public.admin_set_admin_role(uuid, text) from public;
 revoke all on function public.admin_set_admin_role(uuid, text) from anon;
 grant execute on function public.admin_set_admin_role(uuid, text) to authenticated;
+
+-- Admin product moderation: archive and restore listings.
+create or replace function public.admin_set_product_deleted(
+  p_product_id uuid,
+  p_deleted boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_admin_id uuid := auth.uid();
+  v_product public.products%rowtype;
+  v_deleted_at timestamptz;
+begin
+  if v_admin_id is null or public.current_user_admin_role() is null then
+    raise exception 'Admin access required' using errcode = '42501';
+  end if;
+
+  select * into v_product
+  from public.products
+  where id = p_product_id
+  for update;
+
+  if v_product.id is null then
+    raise exception 'Product not found' using errcode = 'P0002';
+  end if;
+
+  v_deleted_at := case when p_deleted then timezone('utc', now()) else null end;
+
+  update public.products
+  set deleted_at = v_deleted_at
+  where id = v_product.id;
+
+  perform public.write_admin_audit(
+    v_admin_id,
+    case when p_deleted then 'product_archived' else 'product_restored' end,
+    'product',
+    v_product.id::text,
+    jsonb_build_object(
+      'name', v_product.name,
+      'seller_id', v_product.seller_id,
+      'deleted', p_deleted
+    )
+  );
+
+  return jsonb_build_object(
+    'id', v_product.id,
+    'deleted_at', v_deleted_at,
+    'name', v_product.name
+  );
+end;
+$$;
+
+revoke all on function public.admin_set_product_deleted(uuid, boolean) from public;
+revoke all on function public.admin_set_product_deleted(uuid, boolean) from anon;
+grant execute on function public.admin_set_product_deleted(uuid, boolean) to authenticated;

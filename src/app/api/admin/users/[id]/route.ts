@@ -33,7 +33,7 @@ export async function GET(
       lastSignInAt = authUser.data.user?.last_sign_in_at ?? null;
     }
 
-    const [orders, applications, products] = await Promise.all([
+    const [orders, applications, products, activity] = await Promise.all([
       client
         .from("orders")
         .select("id, total, status, created_at")
@@ -42,7 +42,7 @@ export async function GET(
         .limit(20),
       client
         .from("seller_applications")
-        .select("id, shop_name, status, created_at, rejection_reason, reviewed_at")
+        .select("id, shop_name, status, created_at, rejection_reason, reviewed_at, phone")
         .eq("user_id", id)
         .order("created_at", { ascending: false })
         .limit(10),
@@ -52,17 +52,27 @@ export async function GET(
         .eq("seller_id", id)
         .order("created_at", { ascending: false })
         .limit(20),
+      client
+        .from("admin_audit_logs")
+        .select("id, action, target_type, target_id, created_at, metadata")
+        .eq("target_id", id)
+        .order("created_at", { ascending: false })
+        .limit(20),
     ]);
 
     return NextResponse.json({
       profile: {
         ...profile,
         email,
+        phone: applications.data?.[0]?.phone ?? null,
         last_sign_in_at: lastSignInAt,
       },
       orders: orders.data ?? [],
       applications: applications.data ?? [],
       products: products.data ?? [],
+      activity: activity.data ?? [],
+      reviews: [],
+      reviews_note: "Product reviews are not part of the current marketplace schema yet.",
       source,
     });
   } catch (error) {

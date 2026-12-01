@@ -17,14 +17,17 @@ type UserRow = {
 
 type UserDetail = {
   profile: UserRow & {
+    phone?: string | null;
     admin_notes?: string | null;
     flag_reason?: string | null;
     last_sign_in_at?: string | null;
     status_updated_at?: string | null;
   };
   orders: Array<{ id: string; total: number; status: string; created_at: string }>;
-  applications: Array<{ id: string; shop_name: string; status: string; created_at: string; rejection_reason: string | null }>;
+  applications: Array<{ id: string; shop_name: string; status: string; created_at: string; rejection_reason: string | null; phone?: string | null }>;
   products: Array<{ id: string; name: string; stock: number; discounted_price: number; deleted_at: string | null }>;
+  activity?: Array<{ id: string; action: string; target_type: string; target_id: string | null; created_at: string }>;
+  reviews_note?: string;
 };
 
 export default function AdminUsersPage() {
@@ -183,7 +186,7 @@ export default function AdminUsersPage() {
       </header>
 
       <form className="admin-toolbar" onSubmit={onSearch}>
-        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, email, or id…" />
+        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, email, phone, or id…" />
         <select value={role} onChange={(event) => setRole(event.target.value)}>
           <option value="">All roles</option>
           <option value="customer">Customers</option>
@@ -264,7 +267,10 @@ export default function AdminUsersPage() {
               <div>
                 <p className="eyebrow">User profile</p>
                 <h2>{detail.profile.full_name || "Unnamed user"}</h2>
-                <p className="admin-muted">{detail.profile.email || detail.profile.id}</p>
+                <p className="admin-muted">
+                  {detail.profile.email || detail.profile.id}
+                  {detail.profile.phone ? ` · ${detail.profile.phone}` : ""}
+                </p>
               </div>
               <button type="button" onClick={() => setDetail(null)}>Close</button>
             </header>
@@ -366,6 +372,26 @@ export default function AdminUsersPage() {
                 </ul>
               </section>
             )}
+
+            <section style={{ marginTop: 18 }}>
+              <h3>Account activity</h3>
+              {(detail.activity ?? []).length === 0 ? (
+                <p className="admin-muted">No audited admin actions for this user yet.</p>
+              ) : (
+                <ul className="admin-list">
+                  {(detail.activity ?? []).map((item) => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>{item.action.replaceAll("_", " ")}</strong>
+                        <span>{item.target_type}</span>
+                      </div>
+                      <span className="admin-muted">{new Date(item.created_at).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {detail.reviews_note && <p className="admin-muted" style={{ marginTop: 10 }}>{detail.reviews_note}</p>}
+            </section>
           </div>
         </div>
       )}

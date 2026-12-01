@@ -83,19 +83,45 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const userIds = (data ?? []).map((row) => row.id);
+    let rows = data ?? [];
+
+    // Phone search uses seller application phone numbers (profiles have no phone column).
+    if (q && /[0-9]/.test(q)) {
+      const { data: phoneMatches } = await client
+        .from("seller_applications")
+        .select("user_id, phone, status, created_at")
+        .ilike("phone", `%${q}%`)
+        .limit(50);
+      const phoneUserIds = [...new Set((phoneMatches ?? []).map((row) => row.user_id))];
+      if (phoneUserIds.length) {
+        const { data: extraProfiles } = await client
+          .from("profiles")
+          .select("id, full_name, is_seller, is_admin, admin_role, account_status, flagged, created_at")
+          .in("id", phoneUserIds);
+        const existing = new Set(rows.map((row) => row.id));
+        for (const profile of extraProfiles ?? []) {
+          if (!existing.has(profile.id)) rows = [...rows, profile];
+        }
+      }
+    }
+
+    const userIds = rows.map((row) => row.id);
     const { data: apps } = userIds.length
       ? await client
         .from("seller_applications")
-        .select("user_id, status, created_at")
+        .select("user_id, status, created_at, phone")
         .in("user_id", userIds)
         .order("created_at", { ascending: false })
-      : { data: [] as Array<{ user_id: string; status: string; created_at: string }> };
+      : { data: [] as Array<{ user_id: string; status: string; created_at: string; phone: string | null }> };
 
-    const latestAppByUser = new Map<string, { status: string; created_at: string }>();
+    const latestAppByUser = new Map<string, { status: string; created_at: string; phone: string | null }>();
     for (const app of apps ?? []) {
       if (!latestAppByUser.has(app.user_id)) {
-        latestAppByUser.set(app.user_id, { status: app.status, created_at: app.created_at });
+        latestAppByUser.set(app.user_id, {
+          status: app.status,
+          created_at: app.created_at,
+          phone: app.phone ?? null,
+        });
       }
     }
 
@@ -107,15 +133,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    let items = (data ?? []).map((row) => ({
+    let items = rows.map((row) => ({
       ...row,
       email: emailById.get(row.id) ?? null,
+      phone: latestAppByUser.get(row.id)?.phone ?? null,
       application_status: latestAppByUser.get(row.id)?.status ?? null,
     }));
 
     if (q) {
       items = items.filter((row) => {
-        const haystack = `${row.full_name || ""} ${row.email || ""} ${row.id}`.toLowerCase();
+        const haystack = `${row.full_name || ""} ${row.email || ""} ${row.phone || ""} ${row.id}`.toLowerCase();
         return haystack.includes(q);
       });
     }
