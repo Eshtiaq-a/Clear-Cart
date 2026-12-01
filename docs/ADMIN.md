@@ -18,6 +18,12 @@ Migration 008 adds:
 
 Migration 009 lets admins read **all** profiles (otherwise Users only shows yourself) and backfills missing profile rows for older auth accounts.
 
+Also run:
+
+3. `migrations/010_admin_marketplace_control.sql`
+
+Migration 010 adds account status (`active` / `suspended` / `banned`), admin roles (`admin` / `super_admin`), internal notes/flags, order status management, and the Super-Admin-only `admin_set_admin_role` RPC.
+
 ## 2. Provision the first admin (secure)
 
 1. Sign up / log in once with the trusted operator email in the normal app.
@@ -36,14 +42,25 @@ select public.bootstrap_admin_by_email('you@example.com');
 
 There is **no** public endpoint to create admins.
 
-## 3. Workflow
+## 3. Roles
+
+- **Super Admin** — full control, including promoting/demoting other admins.
+- **Admin** — marketplace ops (users, applications, products, orders). Cannot create admins.
+- **Seller / Customer** — marketplace roles (unchanged).
+
+Existing admins are backfilled to `super_admin` when migration 010 runs. Only Super Admins can create or promote other admins (UI + `admin_set_admin_role` RPC).
+
+Account statuses: `active` | `suspended` | `banned`. Suspend/ban blocks checkout and seller APIs, clears seller privilege until restore, and best-effort signs out all sessions.
+
+## 4. Workflow
 
 1. Customer opens **Apply to sell** (`/seller`) and submits an application.
 2. Admin opens `/admin` → **Seller applications** → Approve or Reject.
 3. Approval sets `profiles.is_seller = true` and unlocks the seller dashboard.
 4. Rejection keeps the user as a customer and stores a rejection reason.
+5. Admins manage users at `/admin/users` (suspend/ban/flag/notes; Super Admins also promote).
 
-## 4. Environment
+## 5. Environment
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=...
