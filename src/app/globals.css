@@ -1096,3 +1096,40 @@ input:focus-visible {
   .admin-split,
   .admin-review-grid { grid-template-columns: 1fr; }
 }
+
+.seller-application-toast {
+  animation: seller-toast-in .25s ease-out;
+  background: var(--forest);
+  border-radius: 10px;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+}
+.seller-application-success-banner {
+  background: linear-gradient(180deg, #eef8f3 0%, var(--cloud) 100%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 16px;
+}
+.seller-application-success-banner strong {
+  color: var(--forest);
+  font-size: 15px;
+}
+.seller-application-success-banner p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+.seller-application-status.is-success-pending {
+  background: linear-gradient(180deg, #eef8f3 0%, var(--cloud) 100%);
+}
+@keyframes seller-toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

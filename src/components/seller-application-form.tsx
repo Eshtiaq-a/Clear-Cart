@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import type { SellerApplication } from "@/lib/authz";
 
 export function SellerApplicationPanel({
@@ -11,8 +11,9 @@ export function SellerApplicationPanel({
   onSubmitted: () => void;
 }) {
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState<SellerApplication | null>(null);
+  const [showToast, setShowToast] = useState(false);
   const [form, setForm] = useState({
     full_name: "",
     email: "",
@@ -24,6 +25,12 @@ export function SellerApplicationPanel({
     address: "",
   });
 
+  useEffect(() => {
+    if (!showToast) return;
+    const timer = window.setTimeout(() => setShowToast(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [showToast]);
+
   function updateField(field: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
   }
@@ -31,7 +38,6 @@ export function SellerApplicationPanel({
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    setSuccess("");
     setIsSubmitting(true);
     try {
       const response = await fetch("/api/seller/applications", {
@@ -41,7 +47,10 @@ export function SellerApplicationPanel({
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to submit application");
-      setSuccess("Application submitted. An admin will review it shortly.");
+
+      const application = body as SellerApplication;
+      setJustSubmitted(application);
+      setShowToast(true);
       onSubmitted();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to submit application");
@@ -50,14 +59,33 @@ export function SellerApplicationPanel({
     }
   }
 
-  if (latest?.status === "pending") {
+  const pendingApplication = justSubmitted?.status === "pending"
+    ? justSubmitted
+    : latest?.status === "pending"
+      ? latest
+      : null;
+
+  if (pendingApplication) {
     return (
-      <div className="seller-application-status">
+      <div className="seller-application-status is-success-pending">
+        {showToast && (
+          <div className="seller-application-toast" role="status" aria-live="polite">
+            Application submitted successfully.
+          </div>
+        )}
+        <div className="seller-application-success-banner" role="status" aria-live="polite">
+          <strong>Successful application</strong>
+          <p>
+            Your seller application was submitted successfully. An admin will review it soon —
+            you’ll get seller dashboard access only after approval.
+          </p>
+        </div>
         <p className="eyebrow">Seller application</p>
         <h2>Pending admin review</h2>
         <p>
-          Your application for <strong>{latest.shop_name}</strong> was submitted
-          {" "}{new Date(latest.created_at).toLocaleString()}. Seller tools stay locked until an admin approves you.
+          Your application for <strong>{pendingApplication.shop_name}</strong> was submitted
+          {" "}{new Date(pendingApplication.created_at).toLocaleString()}.
+          Seller tools stay locked until an admin approves you.
         </p>
       </div>
     );
@@ -66,6 +94,11 @@ export function SellerApplicationPanel({
   if (latest?.status === "rejected") {
     return (
       <div className="seller-application-status is-rejected">
+        {showToast && (
+          <div className="seller-application-toast" role="status" aria-live="polite">
+            Application submitted successfully.
+          </div>
+        )}
         <p className="eyebrow">Seller application</p>
         <h2>Application rejected</h2>
         <p>{latest.rejection_reason || "Your application was not approved."}</p>
@@ -77,13 +110,17 @@ export function SellerApplicationPanel({
           </button>
         </form>
         {error && <p className="auth-error" role="alert">{error}</p>}
-        {success && <p className="cart-confirmation" role="status">{success}</p>}
       </div>
     );
   }
 
   return (
     <div className="seller-application-panel">
+      {showToast && (
+        <div className="seller-application-toast" role="status" aria-live="polite">
+          Application submitted successfully.
+        </div>
+      )}
       <div className="page-intro">
         <p className="eyebrow">Sell with us</p>
         <h1>Apply to become a seller</h1>
@@ -92,7 +129,6 @@ export function SellerApplicationPanel({
         </p>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      {success && <p className="cart-confirmation" role="status">{success}</p>}
       <form className="seller-form" onSubmit={onSubmit}>
         {renderFields()}
         <button className="button button-primary seller-submit" type="submit" disabled={isSubmitting}>
