@@ -17,9 +17,11 @@ type ProductRow = {
 export default function AdminProductsPage() {
   const [items, setItems] = useState<ProductRow[]>([]);
   const [q, setQ] = useState("");
-  const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [includeDeleted, setIncludeDeleted] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -48,13 +50,36 @@ export default function AdminProductsPage() {
     void load();
   }
 
+  async function moderate(productId: string, action: "archive" | "restore", name: string) {
+    const label = action === "archive" ? `archive "${name}"` : `restore "${name}"`;
+    if (!window.confirm(`Are you sure you want to ${label}?`)) return;
+    setBusyId(productId);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/admin/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || "Unable to update product");
+      setSuccess(action === "archive" ? "Product archived." : "Product restored.");
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update product");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <section className="admin-page">
       <header className="admin-page-head">
         <div>
           <p className="eyebrow">Admin</p>
-          <h1>Products</h1>
-          <p>Marketplace catalog with soft-deleted listings marked as archived.</p>
+          <h1>Product moderation</h1>
+          <p>Search listings and archive or restore products from the live catalog.</p>
         </div>
       </header>
 
@@ -72,8 +97,12 @@ export default function AdminProductsPage() {
       </form>
 
       {error && <p className="auth-error" role="alert">{error}</p>}
+      {success && <p className="cart-confirmation" role="status">{success}</p>}
+
       {loading ? (
         <div className="admin-empty">Loading products…</div>
+      ) : items.length === 0 ? (
+        <div className="admin-empty">No products found.</div>
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -83,6 +112,7 @@ export default function AdminProductsPage() {
                 <th>Price</th>
                 <th>Stock</th>
                 <th>Status</th>
+                <th>Moderate</th>
               </tr>
             </thead>
             <tbody>
@@ -94,7 +124,32 @@ export default function AdminProductsPage() {
                   </td>
                   <td>৳{Number(item.discounted_price).toLocaleString("en-BD")}</td>
                   <td>{item.stock}</td>
-                  <td>{item.deleted_at ? "Archived" : "Active"}</td>
+                  <td>
+                    <span className={`admin-status status-${item.deleted_at ? "rejected" : "approved"}`}>
+                      {item.deleted_at ? "Archived" : "Active"}
+                    </span>
+                  </td>
+                  <td>
+                    {item.deleted_at ? (
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={busyId === item.id}
+                        onClick={() => void moderate(item.id, "restore", item.name)}
+                      >
+                        Restore
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        disabled={busyId === item.id}
+                        onClick={() => void moderate(item.id, "archive", item.name)}
+                      >
+                        Archive
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

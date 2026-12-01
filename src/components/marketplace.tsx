@@ -125,6 +125,7 @@ export function SiteHeader() {
   const [userEmail, setUserEmail] = useState("");
   const [isSeller, setIsSeller] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -138,12 +139,13 @@ export function SiteHeader() {
         setUserName("");
         setIsSeller(false);
         setIsAdmin(false);
+        setIsSuperAdmin(false);
         return;
       }
 
       const profileQuery = await supabase
         .from("profiles")
-        .select("full_name, is_seller, is_admin")
+        .select("full_name, is_seller, is_admin, admin_role")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -155,8 +157,13 @@ export function SiteHeader() {
           .maybeSingle()
       ).data;
 
+      const admin = ("is_admin" in (profile || {}) ? (profile as { is_admin?: boolean }).is_admin : false) === true;
+      const role = ("admin_role" in (profile || {})
+        ? (profile as { admin_role?: string | null }).admin_role
+        : null) || null;
       setIsSeller(profile?.is_seller === true);
-      setIsAdmin(("is_admin" in (profile || {}) ? (profile as { is_admin?: boolean }).is_admin : false) === true);
+      setIsAdmin(admin);
+      setIsSuperAdmin(admin && role === "super_admin");
       setUserName(
         profile?.full_name?.trim()
           || user.user_metadata?.full_name
@@ -229,7 +236,9 @@ export function SiteHeader() {
                     <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Apply to sell</Link>
                   )}
                   {isAdmin && (
-                    <Link href="/admin" onClick={() => setAccountMenuOpen(false)}>Admin Dashboard</Link>
+                    <Link href="/admin" onClick={() => setAccountMenuOpen(false)}>
+                      {isSuperAdmin ? "Super Admin Dashboard" : "Admin Dashboard"}
+                    </Link>
                   )}
                   <button type="button" onClick={handleLogout}>Log out</button>
                 </div>

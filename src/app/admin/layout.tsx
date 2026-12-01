@@ -22,7 +22,10 @@ export default async function AdminLayout({
   }
 
   return (
-    <AdminShell adminName={authz.profile.full_name}>
+    <AdminShell
+      adminName={authz.profile.full_name}
+      adminRole={authz.profile.admin_role}
+    >
       {children}
     </AdminShell>
   );
