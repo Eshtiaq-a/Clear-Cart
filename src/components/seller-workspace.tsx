@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PriceFairnessPanel } from "@/components/price-fairness-panel";
+import { SellerAnalyticsPanel } from "@/components/seller-analytics";
 import { marketplaceCategories } from "@/data/categories";
 import type { ListingAssistResult } from "@/lib/ai/listing-assist";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
@@ -452,6 +453,8 @@ export function SellerWorkspace({
               <small>{inventoryRisk.criticalCount} critical · {inventoryRisk.highCount} high</small>
             </div>
           </div>
+
+          <SellerAnalyticsPanel />
 
           {(inventoryRisk.atRisk.length > 0 || demoRiskPreview) && (
             <div className="seller-risk-panel" aria-label="Unsold stock risk alerts">
