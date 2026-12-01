@@ -6,6 +6,7 @@ import type { Product } from "@/data/products";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
 import { productRepository } from "@/lib/products";
 import { getWishlist, recordRecentlyViewed, setWishlist } from "@/lib/demo-commerce";
+import { trackProductEvent } from "@/lib/product-analytics";
 import { useCart } from "./cart-provider";
 import { Badge, Icon, Card } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
@@ -28,6 +29,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
 
   useEffect(() => {
     recordRecentlyViewed(product.id);
+    void trackProductEvent(product.id, "view");
   }, [product.id]);
 
   useEffect(() => {

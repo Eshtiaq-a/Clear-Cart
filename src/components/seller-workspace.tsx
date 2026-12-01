@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PriceFairnessPanel } from "@/components/price-fairness-panel";
 import { SellerAnalyticsPanel } from "@/components/seller-analytics";
+import { ProductAnalyticsModal } from "@/components/product-analytics-modal";
 import { marketplaceCategories } from "@/data/categories";
 import type { ListingAssistResult } from "@/lib/ai/listing-assist";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
@@ -59,6 +60,7 @@ export function SellerWorkspace({
   const [isAssisting, setIsAssisting] = useState(false);
   const [listingAssist, setListingAssist] = useState<ListingAssistResult | null>(null);
   const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
+  const [analyticsProduct, setAnalyticsProduct] = useState<{ id: string; name: string } | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [form, setForm] = useState({
@@ -673,7 +675,13 @@ export function SellerWorkspace({
                       <div className="seller-product-placeholder" aria-hidden="true">No image</div>
                     )}
                     <div className="seller-product-info">
-                      <strong>{product.name}</strong>
+                      <button
+                        type="button"
+                        className="seller-product-name-btn"
+                        onClick={() => setAnalyticsProduct({ id: product.id, name: product.name })}
+                      >
+                        {product.name}
+                      </button>
                       <span>{product.category}</span>
                       {risk && (
                         <span className={`seller-risk-badge tone-${tone}`}>
@@ -701,6 +709,14 @@ export function SellerWorkspace({
               })
             )}
           </div>
+
+          {analyticsProduct && (
+            <ProductAnalyticsModal
+              productId={analyticsProduct.id}
+              productName={analyticsProduct.name}
+              onClose={() => setAnalyticsProduct(null)}
+            />
+          )}
         </>
       )}
     </section>

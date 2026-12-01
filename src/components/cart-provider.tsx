@@ -111,6 +111,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       commit(existing
         ? latest.map((item) => item.id === product.id ? { ...item, cartItemId: serverItem.id, quantity: nextQuantity, product } : item)
         : [...latest, { id: product.id, cartItemId: serverItem.id, quantity: safeQuantity, product }]);
+      const { trackProductEvent } = await import("@/lib/product-analytics");
+      void trackProductEvent(product.id, "cart_add");
       return true;
     } catch (error) {
       console.error("Add to cart error:", error);
