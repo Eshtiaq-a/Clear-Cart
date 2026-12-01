@@ -16,6 +16,7 @@ import { ProductGallery } from "./product-gallery";
 import { ProductBreadcrumbs } from "./product-breadcrumbs";
 import { ProductSpecifications } from "./product-specifications";
 import { RecentlyViewed } from "./recently-viewed";
+import { VerifiedCo2Impact } from "./verified-co2-impact";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
@@ -160,6 +161,12 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
               This helps quality surplus inventory stay in use.
             </p>
           </div>
+
+          <VerifiedCo2Impact
+            category={product.category}
+            quantity={stockUnit === "kg" ? Math.min(quantity, maxQuantity) : quantity}
+            stockUnit={stockUnit}
+          />
           {fairness ? (
             <PriceFairnessPanel fairness={fairness} formatCurrency={productRepository.formatPrice} />
           ) : (

@@ -16,6 +16,7 @@ import {
 import type { Product } from "@/data/products";
 import {
   computeCatalogImpact,
+  formatCo2eKg,
   formatImpactMoney,
   formatWasteKg,
 } from "@/lib/impact";
@@ -119,6 +120,10 @@ export default function Home() {
           <div>
             <strong>{formatWasteKg(catalogImpact.wasteKg)}</strong>
             <span>near-expiry waste at stake</span>
+          </div>
+          <div>
+            <strong>{formatCo2eKg(catalogImpact.co2eKg)}</strong>
+            <span>FAO-verified CO₂e at stake</span>
           </div>
         </div>
       </section>

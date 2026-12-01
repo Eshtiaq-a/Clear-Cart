@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeCatalogImpact, computeOrderImpact } from "./impact.ts";
+import {
+  co2eFromFoodWasteKg,
+  computeCatalogImpact,
+  computeOrderImpact,
+  estimateProductImpact,
+  FAO_FOOD_WASTE_CO2E_PER_KG,
+} from "./impact.ts";
 
 describe("impact helpers", () => {
   it("computes order impact from paid vs original prices", () => {
@@ -11,6 +17,8 @@ describe("impact helpers", () => {
     assert.equal(summary.itemsRescued, 3);
     assert.equal(summary.moneySaved, 230);
     assert.equal(summary.wasteKg, 1.2);
+    // Only food lines use FAO CO₂e: 2 * 0.5kg * 2.5 = 2.5
+    assert.equal(summary.co2eKg, 2.5);
     assert.equal(summary.orderCount, 1);
   });
 
@@ -27,5 +35,23 @@ describe("impact helpers", () => {
     assert.equal(summary.itemsRescued, 4);
     assert.equal(summary.moneySaved, 800);
     assert.equal(summary.wasteKg, 2);
+    assert.equal(summary.co2eKg, 5);
+  });
+
+  it("applies FAO 2.5 kg CO₂e per kg food waste", () => {
+    assert.equal(FAO_FOOD_WASTE_CO2E_PER_KG, 2.5);
+    assert.equal(co2eFromFoodWasteKg(1), 2.5);
+    assert.equal(co2eFromFoodWasteKg(2), 5);
+  });
+
+  it("uses kg stock directly for food product estimates", () => {
+    const impact = estimateProductImpact({
+      quantity: 2,
+      category: "Groceries & Food",
+      stockUnit: "kg",
+    });
+    assert.equal(impact.wasteKg, 2);
+    assert.equal(impact.co2eKg, 5);
+    assert.equal(impact.isFood, true);
   });
 });

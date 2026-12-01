@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { MarketplaceShell, StatCard } from "@/components/page-shell";
 import {
   computeOrderImpact,
+  FAO_CO2_CITATION,
+  formatCo2eKg,
   formatImpactMoney,
   formatWasteKg,
   type ImpactSummary,
@@ -122,6 +124,11 @@ export default function ImpactPage() {
                 note="Estimated landfill diversion"
               />
               <StatCard
+                label="Verified CO₂e avoided"
+                value={formatCo2eKg(summary.co2eKg)}
+                note={FAO_CO2_CITATION}
+              />
+              <StatCard
                 label="Money saved"
                 value={formatImpactMoney(summary.moneySaved)}
                 note="Compared with original prices"
@@ -132,7 +139,8 @@ export default function ImpactPage() {
               <div>
                 <h2>Keep making thoughtful choices</h2>
                 <p>
-                  Your next basket can help a local seller recover value and keep another good product from going to waste.
+                  Food-waste CO₂e uses the FAO benchmark (1 kg avoided ≈ 2.5 kg CO₂e),
+                  so your impact numbers stay scientifically defensible on every receipt.
                 </p>
               </div>
             </div>

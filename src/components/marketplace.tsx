@@ -11,6 +11,7 @@ import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { VerifiedCo2Impact } from "@/components/verified-co2-impact";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
@@ -91,6 +92,12 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
             compact
           />
         </div>
+        <VerifiedCo2Impact
+          category={product.category}
+          quantity={1}
+          stockUnit={stockUnit}
+          compact
+        />
         <button className="card-add-button" type="button" onClick={handleAddToCart} disabled={isAdding || product.status === "sold-out" || product.remainingStock <= 0}>
           <Icon name="bag" size={16} />
           {added ? "Added" : product.status === "sold-out" ? "Sold out" : "Add to cart"}
