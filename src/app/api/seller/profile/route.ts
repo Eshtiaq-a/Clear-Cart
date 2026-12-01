@@ -1,51 +1,41 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAuthenticated } from "@/lib/authz";
 
-export async function PATCH() {
+/** Read-only seller/application status. Self-serve is_seller promotion is disabled. */
+export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireAuthenticated();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    const metadataName =
-      typeof user.user_metadata?.full_name === "string"
-        ? user.user_metadata.full_name
-        : null;
-
-    const { data: existing } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", user.id)
+    const { data: latest } = await authz.supabase
+      .from("seller_applications")
+      .select("id, status, rejection_reason, created_at, reviewed_at, shop_name")
+      .eq("user_id", authz.user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
-    // Upsert so "Become a seller" works even if the profile row is missing.
-    const { data, error } = await supabase
-      .from("profiles")
-      .upsert(
-        {
-          id: user.id,
-          full_name: existing?.full_name ?? metadataName,
-          is_seller: true,
-        },
-        { onConflict: "id" },
-      )
-      .select("id, full_name, is_seller")
-      .single();
-
-    if (error) {
-      console.error("Seller profile upsert error:", error);
-      return NextResponse.json(
-        { error: error.message || "Unable to update seller profile" },
-        { status: 500 },
-      );
-    }
-
-    return NextResponse.json(data);
+    return NextResponse.json({
+      id: authz.profile.id,
+      full_name: authz.profile.full_name,
+      is_seller: authz.profile.is_seller,
+      is_admin: authz.profile.is_admin,
+      application: latest ?? null,
+    });
   } catch (error) {
-    console.error("Unexpected seller profile update error:", error);
-    return NextResponse.json({ error: "Unable to update seller profile" }, { status: 500 });
+    console.error("Seller profile GET error:", error);
+    return NextResponse.json({ error: "Unable to load seller profile" }, { status: 500 });
   }
+}
+
+export async function PATCH() {
+  return NextResponse.json(
+    {
+      error: "Self-serve seller activation is disabled. Submit a seller application for admin review.",
+      code: "SELLER_APPLICATION_REQUIRED",
+    },
+    { status: 403 },
+  );
 }

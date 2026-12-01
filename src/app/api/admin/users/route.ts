@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/authz";
+
+export async function GET(request: NextRequest) {
+  try {
+    const authz = await requireAdmin();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
+
+    const q = request.nextUrl.searchParams.get("q")?.trim().toLowerCase() || "";
+    const role = request.nextUrl.searchParams.get("role")?.trim();
+    const page = Math.max(1, Number(request.nextUrl.searchParams.get("page") || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(request.nextUrl.searchParams.get("pageSize") || 20)));
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    let query = authz.supabase
+      .from("profiles")
+      .select("id, full_name, is_seller, is_admin, created_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (role === "seller") query = query.eq("is_seller", true);
+    if (role === "admin") query = query.eq("is_admin", true);
+    if (role === "customer") query = query.eq("is_seller", false).eq("is_admin", false);
+
+    const { data, error, count } = await query;
+    if (error) {
+      // Fallback without is_admin column.
+      const fallback = await authz.supabase
+        .from("profiles")
+        .select("id, full_name, is_seller, created_at", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (fallback.error) {
+        return NextResponse.json({ error: "Unable to load users" }, { status: 500 });
+      }
+      const items = (fallback.data ?? []).map((row) => ({ ...row, is_admin: false }));
+      return NextResponse.json({ items, page, pageSize, total: fallback.count ?? items.length });
+    }
+
+    const userIds = (data ?? []).map((row) => row.id);
+    const { data: apps } = userIds.length
+      ? await authz.supabase
+        .from("seller_applications")
+        .select("user_id, status, created_at")
+        .in("user_id", userIds)
+        .order("created_at", { ascending: false })
+      : { data: [] as Array<{ user_id: string; status: string; created_at: string }> };
+
+    const latestAppByUser = new Map<string, { status: string; created_at: string }>();
+    for (const app of apps ?? []) {
+      if (!latestAppByUser.has(app.user_id)) {
+        latestAppByUser.set(app.user_id, { status: app.status, created_at: app.created_at });
+      }
+    }
+
+    let items = (data ?? []).map((row) => ({
+      ...row,
+      application_status: latestAppByUser.get(row.id)?.status ?? null,
+    }));
+
+    if (q) {
+      items = items.filter((row) => {
+        const haystack = `${row.full_name || ""} ${row.id}`.toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+
+    return NextResponse.json({
+      items,
+      page,
+      pageSize,
+      total: count ?? items.length,
+    });
+  } catch (error) {
+    console.error("Admin users GET error:", error);
+    return NextResponse.json({ error: "Unable to load users" }, { status: 500 });
+  }
+}

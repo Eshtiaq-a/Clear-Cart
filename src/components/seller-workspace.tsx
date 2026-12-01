@@ -51,12 +51,11 @@ export function SellerWorkspace({
 }) {
   const router = useRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [sellerEnabled, setSellerEnabled] = useState(isSeller);
   const [products, setProducts] = useState<SellerProduct[]>(initialProducts);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [isActivating, setIsActivating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isAssisting, setIsAssisting] = useState(false);
   const [listingAssist, setListingAssist] = useState<ListingAssistResult | null>(null);
   const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
@@ -92,23 +91,28 @@ export function SellerWorkspace({
     }
   }
 
-  async function becomeSeller() {
+  async function deleteProduct(product: SellerProduct) {
+    const confirmed = window.confirm(
+      `Delete “${product.name}”? This archives the listing and cannot be undone from the seller dashboard. Past orders keep their history.`,
+    );
+    if (!confirmed) return;
     setError("");
-    setIsActivating(true);
+    setSuccess("");
+    setDeletingId(product.id);
     try {
-      const response = await fetch("/api/seller/profile", { method: "PATCH" });
+      const response = await fetch(`/api/seller/products/${product.id}`, { method: "DELETE" });
+      const body = await response.json().catch(() => null);
       if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error || "Unable to become a seller");
+        throw new Error(body?.error || "Unable to delete product");
       }
-      setSellerEnabled(true);
-      await loadProducts();
+      setProducts((current) => current.filter((item) => item.id !== product.id));
+      setSuccess(`“${product.name}” was archived.`);
       router.refresh();
     } catch (caughtError) {
-      console.error("Become seller error:", caughtError);
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to become a seller");
+      console.error("Seller product delete error:", caughtError);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to delete product");
     } finally {
-      setIsActivating(false);
+      setDeletingId(null);
     }
   }
 
@@ -426,22 +430,17 @@ export function SellerWorkspace({
     <section className="container page-section">
       <div className="page-intro">
         <p className="eyebrow">Seller workspace</p>
-        <h1>{sellerEnabled ? "Manage your products" : "Start selling"}</h1>
-        {sellerEnabled && (
-          <p>See which stock is at risk of going unsold before expiry — then adjust price early.</p>
-        )}
+        <h1>Manage your products</h1>
+        <p>See which stock is at risk of going unsold before expiry — then adjust price early.</p>
       </div>
 
       {error && <p className="auth-error seller-error" role="alert">{error}</p>}
       {success && <p className="cart-confirmation seller-success" role="status">{success}</p>}
 
-      {!sellerEnabled ? (
+      {!isSeller ? (
         <div className="empty-state">
-          <strong>Become a seller to publish products</strong>
-          <span>You can activate seller mode for this account.</span>
-          <button className="button button-primary" type="button" onClick={becomeSeller} disabled={isActivating}>
-            {isActivating ? "Activating..." : "Become a seller"}
-          </button>
+          <strong>Seller access required</strong>
+          <span>Only approved sellers can manage products here.</span>
         </div>
       ) : (
         <>
@@ -703,6 +702,14 @@ export function SellerWorkspace({
                         )}
                       </strong>
                       {risk && <small>Risk {risk.riskScore}</small>}
+                      <button
+                        type="button"
+                        className="seller-delete-btn"
+                        onClick={() => void deleteProduct(product)}
+                        disabled={deletingId === product.id}
+                      >
+                        {deletingId === product.id ? "Deleting…" : "Delete"}
+                      </button>
                     </div>
                   </article>
                 );

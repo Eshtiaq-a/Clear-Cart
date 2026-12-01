@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
+      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at, deleted_at")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(50);
 
@@ -30,10 +31,22 @@ export async function GET(request: NextRequest) {
       query = query.eq("category", category);
     }
 
-    const { data, error } = await query;
-    if (error) {
-      console.error("Supabase products list error — falling back to demo catalog:", error);
-      return demoResponse(category);
+    const primary = await query;
+    let rows = primary.data as Array<Record<string, unknown>> | null;
+    if (primary.error) {
+      // Older schemas may lack deleted_at.
+      let fallbackQuery = supabase
+        .from("products")
+        .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (category) fallbackQuery = fallbackQuery.eq("category", category);
+      const fallback = await fallbackQuery;
+      if (fallback.error) {
+        console.error("Supabase products list error — falling back to demo catalog:", primary.error);
+        return demoResponse(category);
+      }
+      rows = fallback.data as Array<Record<string, unknown>> | null;
     }
 
     const today = new Date();
@@ -43,9 +56,12 @@ export async function GET(request: NextRequest) {
       String(today.getUTCDate()).padStart(2, "0"),
     ].join("-");
 
-    const products = (data ?? [])
-      .filter((row) => !row.expiry_date || row.expiry_date >= todayKey)
-      .map((row) => mapProductRow(row));
+    const products = (rows ?? [])
+      .filter((row) => {
+        const expiry = typeof row.expiry_date === "string" ? row.expiry_date : null;
+        return !expiry || expiry >= todayKey;
+      })
+      .map((row) => mapProductRow(row as Parameters<typeof mapProductRow>[0]));
 
     if (products.length === 0) {
       return demoResponse(category);

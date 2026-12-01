@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
+import { SellerApplicationGate } from "@/components/seller-application-gate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { SellerWorkspace } from "@/components/seller-workspace";
 
 export const metadata: Metadata = {
   title: "Seller workspace | LastCall",
@@ -19,11 +19,11 @@ export default async function SellerPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_seller")
+    .select("is_seller, is_admin, full_name")
     .eq("id", user.id)
     .maybeSingle();
 
-  const isSeller = profile?.is_seller === true;
+  const isSeller = profile?.is_seller === true || profile?.is_admin === true;
   let initialProducts: Array<{
     id: string;
     name: string;
@@ -42,8 +42,9 @@ export default async function SellerPage() {
   if (isSeller) {
     const { data, error: productsError } = await supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor")
+      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, deleted_at")
       .eq("seller_id", user.id)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
     if (productsError) {
@@ -64,9 +65,20 @@ export default async function SellerPage() {
     }
   }
 
+  const { data: applications } = await supabase
+    .from("seller_applications")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
   return (
     <MarketplaceShell>
-      <SellerWorkspace isSeller={isSeller} initialProducts={initialProducts} />
+      <SellerApplicationGate
+        isSeller={isSeller}
+        initialProducts={initialProducts}
+        latestApplication={applications?.[0] ?? null}
+      />
     </MarketplaceShell>
   );
 }

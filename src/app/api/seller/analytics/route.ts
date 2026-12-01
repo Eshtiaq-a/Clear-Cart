@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApprovedSeller } from "@/lib/authz";
 import {
   buildSellerAnalytics,
   emptySellerAnalytics,
@@ -6,7 +7,6 @@ import {
   type SellerAnalyticsResult,
   type SellerSaleLine,
 } from "@/lib/seller-analytics";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type RpcPayload = Omit<SellerAnalyticsResult, "source" | "hint">;
 
@@ -54,21 +54,11 @@ function normalizeRpcPayload(payload: RpcPayload, rangeDays: 7 | 30 | 90): Selle
 export async function GET(request: NextRequest) {
   try {
     const rangeDays = normalizeAnalyticsRange(request.nextUrl.searchParams.get("days"));
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("is_seller")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.is_seller !== true) {
-      return NextResponse.json({ error: "Seller access required" }, { status: 403 });
-    }
+    const { supabase, user } = authz;
 
     const rpc = await supabase.rpc("get_seller_sales_analytics", { p_days: rangeDays });
     if (!rpc.error && rpc.data) {

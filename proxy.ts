@@ -25,9 +25,27 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
+  const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/admin")) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.is_admin !== true) {
+      return NextResponse.redirect(new URL("/account", request.url));
+    }
+  }
+
+  if (pathname.startsWith("/seller")) {
+    // Non-sellers may visit /seller to apply; product APIs remain server-guarded.
+    return response;
+  }
+
   return response;
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/seller/:path*", "/checkout/:path*"],
+  matcher: ["/account/:path*", "/seller/:path*", "/checkout/:path*", "/admin/:path*"],
 };

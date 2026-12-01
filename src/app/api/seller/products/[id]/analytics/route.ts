@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApprovedSeller } from "@/lib/authz";
 import {
   emptyProductAnalytics,
   normalizeAnalyticsRange,
   type ProductAnalyticsResult,
 } from "@/lib/product-analytics";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function asNumber(value: unknown): number {
   const numeric = Number(value);
@@ -18,11 +18,11 @@ export async function GET(
   try {
     const { id: productId } = await context.params;
     const rangeDays = normalizeAnalyticsRange(request.nextUrl.searchParams.get("days"));
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
+    const { supabase, user } = authz;
 
     const { data: product, error: productError } = await supabase
       .from("products")
@@ -37,7 +37,7 @@ export async function GET(
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
-    if (product.seller_id !== user.id) {
+    if (product.seller_id !== user.id && !authz.profile.is_admin) {
       return NextResponse.json({ error: "Seller access required" }, { status: 403 });
     }
 

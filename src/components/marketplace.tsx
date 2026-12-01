@@ -124,6 +124,7 @@ export function SiteHeader() {
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [isSeller, setIsSeller] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -136,16 +137,26 @@ export function SiteHeader() {
       if (!user) {
         setUserName("");
         setIsSeller(false);
+        setIsAdmin(false);
         return;
       }
 
-      const { data: profile } = await supabase
+      const profileQuery = await supabase
         .from("profiles")
-        .select("full_name, is_seller")
+        .select("full_name, is_seller, is_admin")
         .eq("id", user.id)
         .maybeSingle();
 
+      const profile = profileQuery.data ?? (
+        await supabase
+          .from("profiles")
+          .select("full_name, is_seller")
+          .eq("id", user.id)
+          .maybeSingle()
+      ).data;
+
       setIsSeller(profile?.is_seller === true);
+      setIsAdmin(("is_admin" in (profile || {}) ? (profile as { is_admin?: boolean }).is_admin : false) === true);
       setUserName(
         profile?.full_name?.trim()
           || user.user_metadata?.full_name
@@ -181,7 +192,9 @@ export function SiteHeader() {
         <nav className="desktop-nav" aria-label="Primary navigation">
           <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
           <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Categories</Link>
-          <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">Sell with us</Link>
+          <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">
+            {isSeller ? "Seller hub" : "Apply to sell"}
+          </Link>
         </nav>
         <form className="search-box" action="/search">
           <Icon name="search" size={18} />
@@ -211,6 +224,12 @@ export function SiteHeader() {
                   <Link href="/account/orders" onClick={() => setAccountMenuOpen(false)}>My Orders</Link>
                   {isSeller && (
                     <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Seller Dashboard</Link>
+                  )}
+                  {!isSeller && (
+                    <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Apply to sell</Link>
+                  )}
+                  {isAdmin && (
+                    <Link href="/admin" onClick={() => setAccountMenuOpen(false)}>Admin Dashboard</Link>
                   )}
                   <button type="button" onClick={handleLogout}>Log out</button>
                 </div>

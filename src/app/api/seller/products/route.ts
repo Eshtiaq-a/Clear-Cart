@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApprovedSeller } from "@/lib/authz";
 import { resolveProductImageUrl } from "@/lib/product-image";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function supabaseErrorMessage(error: { message?: string; details?: string; hint?: string; code?: string } | null): string {
   if (!error) return "Unable to create product";
@@ -15,17 +15,15 @@ function jsonError(message: string, status: number) {
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return jsonError("Unauthorized", 401);
-    }
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) return jsonError(authz.error, authz.status);
+    const { supabase, user } = authz;
 
     const { data, error } = await supabase
       .from("products")
-      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
+      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at, deleted_at")
       .eq("seller_id", user.id)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -58,56 +56,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return jsonError("Unauthorized", 401);
-    }
-
-    const metadataName =
-      typeof user.user_metadata?.full_name === "string"
-        ? user.user_metadata.full_name
-        : null;
-
-    const { data: existingProfile } = await supabase
-      .from("profiles")
-      .select("full_name, is_seller")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    // Guarantee a seller profile exists before RLS insert checks run.
-    if (!existingProfile) {
-      const { error: profileInsertError } = await supabase
-        .from("profiles")
-        .insert({
-          id: user.id,
-          full_name: metadataName,
-          is_seller: true,
-        });
-      if (profileInsertError) {
-        console.error("Seller profile insert error:", profileInsertError);
-        return jsonError(
-          profileInsertError.message || "Unable to create seller profile",
-          500,
-        );
-      }
-    } else if (existingProfile.is_seller !== true) {
-      const { error: profileUpdateError } = await supabase
-        .from("profiles")
-        .update({
-          is_seller: true,
-          full_name: existingProfile.full_name ?? metadataName,
-        })
-        .eq("id", user.id);
-      if (profileUpdateError) {
-        console.error("Seller profile update error:", profileUpdateError);
-        return jsonError(
-          profileUpdateError.message || "Unable to verify seller profile",
-          500,
-        );
-      }
-    }
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) return jsonError(authz.error, authz.status);
+    const { supabase, user } = authz;
 
     const body = await request.json();
     const {

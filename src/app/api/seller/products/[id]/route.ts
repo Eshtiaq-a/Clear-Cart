@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireApprovedSeller } from "@/lib/authz";
 
 export async function PATCH(
   request: NextRequest,
@@ -7,16 +7,15 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
+    const { supabase, user } = authz;
 
     const { data: product, error: productError } = await supabase
       .from("products")
-      .select("id, seller_id")
+      .select("id, seller_id, deleted_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -25,7 +24,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
     }
 
-    if (!product) {
+    if (!product || product.deleted_at) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
@@ -118,5 +117,60 @@ export async function PATCH(
   } catch (error) {
     console.error("Unexpected seller product update error:", error);
     return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
+
+    const { data, error } = await authz.supabase.rpc("seller_soft_delete_product", {
+      p_product_id: id,
+    });
+
+    if (error) {
+      // Fallback soft-delete when RPC is not migrated yet.
+      const { data: product, error: lookupError } = await authz.supabase
+        .from("products")
+        .select("id, seller_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (lookupError) {
+        return NextResponse.json({ error: "Unable to delete product" }, { status: 500 });
+      }
+      if (!product) {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      }
+      if (product.seller_id !== authz.user.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      const { error: updateError } = await authz.supabase
+        .from("products")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("seller_id", authz.user.id);
+
+      if (updateError) {
+        console.error("Seller product soft-delete fallback error:", updateError, error);
+        return NextResponse.json(
+          { error: error.message || "Unable to delete product. Run migrations/008_admin_seller_applications.sql." },
+          { status: 500 },
+        );
+      }
+      return NextResponse.json({ id, deleted: true });
+    }
+
+    return NextResponse.json({ ...(data as object), deleted: true });
+  } catch (error) {
+    console.error("Unexpected seller product delete error:", error);
+    return NextResponse.json({ error: "Unable to delete product" }, { status: 500 });
   }
 }
