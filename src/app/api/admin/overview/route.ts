@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAdminDataClient, syncMissingProfiles } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/authz";
 
 export async function GET() {
@@ -8,7 +9,10 @@ export async function GET() {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    const supabase = authz.supabase;
+    const { client, source } = getAdminDataClient(authz.supabase);
+    if (source === "service_role") {
+      await syncMissingProfiles(client);
+    }
 
     const [
       users,
@@ -20,18 +24,18 @@ export async function GET() {
       recentApps,
       recentAudit,
     ] = await Promise.all([
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("is_seller", true),
-      supabase.from("seller_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabase.from("products").select("id", { count: "exact", head: true }),
-      supabase.from("products").select("id", { count: "exact", head: true }).is("deleted_at", null).gt("stock", 0),
-      supabase.from("orders").select("id", { count: "exact", head: true }),
-      supabase
+      client.from("profiles").select("id", { count: "exact", head: true }),
+      client.from("profiles").select("id", { count: "exact", head: true }).eq("is_seller", true),
+      client.from("seller_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      client.from("products").select("id", { count: "exact", head: true }),
+      client.from("products").select("id", { count: "exact", head: true }).is("deleted_at", null).gt("stock", 0),
+      client.from("orders").select("id", { count: "exact", head: true }),
+      client
         .from("seller_applications")
         .select("id, full_name, shop_name, email, status, created_at")
         .order("created_at", { ascending: false })
         .limit(8),
-      supabase
+      client
         .from("admin_audit_logs")
         .select("id, action, target_type, target_id, created_at, metadata")
         .order("created_at", { ascending: false })
@@ -49,6 +53,7 @@ export async function GET() {
       },
       recent_applications: recentApps.data ?? [],
       recent_activity: recentAudit.data ?? [],
+      source,
       warnings: [
         users.error?.message,
         sellers.error?.message,
@@ -59,6 +64,9 @@ export async function GET() {
         recentApps.error?.message,
         recentAudit.error?.message,
       ].filter(Boolean),
+      hint: source === "session"
+        ? "Set SUPABASE_SERVICE_ROLE_KEY and run migrations/009_admin_profiles_read.sql so admin counts include every user."
+        : undefined,
     });
   } catch (error) {
     console.error("Admin overview error:", error);

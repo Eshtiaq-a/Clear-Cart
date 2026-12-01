@@ -1,12 +1,13 @@
 # Admin + seller approval setup
 
-## 1. Apply the migration
+## 1. Apply the migrations
 
-In the Supabase SQL Editor, run:
+In the Supabase SQL Editor, run in order:
 
-`migrations/008_admin_seller_applications.sql`
+1. `migrations/008_admin_seller_applications.sql`
+2. `migrations/009_admin_profiles_read.sql`
 
-This adds:
+Migration 008 adds:
 
 - `profiles.is_admin`
 - privilege protection for `is_admin` / `is_seller`
@@ -14,6 +15,8 @@ This adds:
 - `admin_audit_logs`
 - soft-delete column `products.deleted_at`
 - review / soft-delete RPCs
+
+Migration 009 lets admins read **all** profiles (otherwise Users only shows yourself) and backfills missing profile rows for older auth accounts.
 
 ## 2. Provision the first admin (secure)
 

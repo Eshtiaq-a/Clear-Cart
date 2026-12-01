@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAdminDataClient, syncMissingProfiles } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/authz";
 
 export async function GET(request: NextRequest) {
@@ -15,7 +16,13 @@ export async function GET(request: NextRequest) {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    let query = authz.supabase
+    const { client, source } = getAdminDataClient(authz.supabase);
+
+    if (source === "service_role") {
+      await syncMissingProfiles(client);
+    }
+
+    let query = client
       .from("profiles")
       .select("id, full_name, is_seller, is_admin, created_at", { count: "exact" })
       .order("created_at", { ascending: false })
@@ -27,22 +34,16 @@ export async function GET(request: NextRequest) {
 
     const { data, error, count } = await query;
     if (error) {
-      // Fallback without is_admin column.
-      const fallback = await authz.supabase
-        .from("profiles")
-        .select("id, full_name, is_seller, created_at", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .range(from, to);
-      if (fallback.error) {
-        return NextResponse.json({ error: "Unable to load users" }, { status: 500 });
-      }
-      const items = (fallback.data ?? []).map((row) => ({ ...row, is_admin: false }));
-      return NextResponse.json({ items, page, pageSize, total: fallback.count ?? items.length });
+      console.error("Admin users list error:", error);
+      return NextResponse.json({
+        error: "Unable to load users. Run migrations/009_admin_profiles_read.sql and set SUPABASE_SERVICE_ROLE_KEY.",
+        detail: error.message,
+      }, { status: 500 });
     }
 
     const userIds = (data ?? []).map((row) => row.id);
     const { data: apps } = userIds.length
-      ? await authz.supabase
+      ? await client
         .from("seller_applications")
         .select("user_id, status, created_at")
         .in("user_id", userIds)
@@ -56,14 +57,24 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Enrich with auth emails when service role is available.
+    const emailById = new Map<string, string>();
+    if (source === "service_role" && userIds.length > 0) {
+      const listed = await client.auth.admin.listUsers({ page: 1, perPage: 200 });
+      for (const user of listed.data?.users ?? []) {
+        if (user.email) emailById.set(user.id, user.email);
+      }
+    }
+
     let items = (data ?? []).map((row) => ({
       ...row,
+      email: emailById.get(row.id) ?? null,
       application_status: latestAppByUser.get(row.id)?.status ?? null,
     }));
 
     if (q) {
       items = items.filter((row) => {
-        const haystack = `${row.full_name || ""} ${row.id}`.toLowerCase();
+        const haystack = `${row.full_name || ""} ${row.email || ""} ${row.id}`.toLowerCase();
         return haystack.includes(q);
       });
     }
@@ -73,6 +84,10 @@ export async function GET(request: NextRequest) {
       page,
       pageSize,
       total: count ?? items.length,
+      source,
+      hint: source === "session"
+        ? "Set SUPABASE_SERVICE_ROLE_KEY on the server for full user visibility, or run migrations/009_admin_profiles_read.sql."
+        : undefined,
     });
   } catch (error) {
     console.error("Admin users GET error:", error);

@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 type UserRow = {
   id: string;
   full_name: string | null;
+  email?: string | null;
   is_seller: boolean;
   is_admin: boolean;
   created_at: string;
@@ -16,6 +17,7 @@ export default function AdminUsersPage() {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
   const [error, setError] = useState("");
+  const [hint, setHint] = useState("");
   const [loading, setLoading] = useState(true);
 
   async function load(nextRole = role, nextQ = q) {
@@ -29,6 +31,7 @@ export default function AdminUsersPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to load users");
       setItems(body.items ?? []);
+      setHint(typeof body.hint === "string" ? body.hint : "");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to load users");
     } finally {
@@ -67,6 +70,7 @@ export default function AdminUsersPage() {
       </form>
 
       {error && <p className="auth-error" role="alert">{error}</p>}
+      {hint && <p className="admin-hint" role="status">{hint}</p>}
       {loading ? (
         <div className="admin-empty">Loading users…</div>
       ) : (
@@ -85,7 +89,7 @@ export default function AdminUsersPage() {
                 <tr key={item.id}>
                   <td>
                     <strong>{item.full_name || "Unnamed user"}</strong>
-                    <span>{item.id.slice(0, 8)}…</span>
+                    <span>{item.email || `${item.id.slice(0, 8)}…`}</span>
                   </td>
                   <td>
                     {item.is_admin ? "Admin" : item.is_seller ? "Seller" : "Customer"}
