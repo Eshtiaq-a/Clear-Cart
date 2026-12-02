@@ -1,41 +1,111 @@
 <p align="center">
-  <img src="docs/assets/lastcall-readme-icon.jpg" alt="LastCall icon" width="96" />
+  <img src="docs/assets/lastcall-readme-icon.jpg" alt="Clear Cut" width="88" />
 </p>
 
-<h1 align="center">Clear Cart</h1>
+<h1 align="center">Clear Cut</h1>
 
 <p align="center">
   <strong>Don't let it expire. Let it reach someone.</strong><br />
-  AI-powered clearance marketplace for surplus and near-expiry products — built for Bangladesh.
+  An AI-assisted clearance marketplace for surplus and near-expiry products — built for Bangladesh.
+</p>
+
+<p align="center">
+  <a href="https://clear-cut-seven.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-clear--cut--seven.vercel.app-0e5c4e?style=for-the-badge" alt="Live demo" /></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs&logoColor=white" alt="Next.js" />
-  <img src="https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React" />
+  <img src="https://img.shields.io/badge/Supabase-Auth_%2B_Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
   <img src="https://img.shields.io/badge/Gemini-AI-4285F4?logo=google&logoColor=white" alt="Gemini" />
+  <img src="https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white" alt="Vercel" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/lastcall-readme-banner.jpg" alt="LastCall banner" width="100%" />
+  <img src="docs/assets/lastcall-readme-banner.jpg" alt="Clear Cut marketplace banner" width="100%" />
 </p>
 
-## What it is
+---
 
-Clear Cart helps sellers clear near-expiry and surplus stock before it becomes waste, and helps shoppers buy quality essentials at a fair discount (BDT, Dhaka-first, Cash on Delivery).
+## Overview
+
+Every day, shops and brands are left with surplus stock and products approaching expiry. Much of it is discarded — while shoppers still struggle with full-price essentials.
+
+**Clear Cut** connects verified sellers with customers looking for fair discounts on quality goods before they go to waste. Sellers list surplus inventory. Shoppers save money. Less product ends up as waste.
+
+| For shoppers | For sellers | For operators |
+| --- | --- | --- |
+| Discounted surplus & near-expiry finds | Fast listing with AI assist | Full marketplace admin panel |
+| Live expiry countdown | Sales & product analytics | Seller application approval |
+| Cart + Cash on Delivery (COD) | Risk alerts for aging stock | User suspend / ban / roles |
+| Personal impact stats | Piece or kg stock units | Revenue & order dashboards |
+
+---
 
 ## Features
 
-- Marketplace with expiry countdown, stock units (piece / kg), cart, and COD checkout  
-- Seller workspace with risk alerts and photo upload  
-- **AI listing assistant** (Gemini) — drafts description, category, and demand  
-- **AI price fairness** — checks discounts against an expiry-aware pricing curve  
-- Impact tracking — items rescued, money saved, waste avoided  
+### Marketplace
+- Product browsing, search, categories, wishlist, and cart
+- Expiry-aware pricing signals and live countdown timers
+- Cash on Delivery checkout for Dhaka-first delivery
+- Impact tracking: items rescued, money saved, waste avoided (FAO-based CO₂ estimates)
+
+### Seller workspace
+- Apply to sell → admin review → approved seller dashboard
+- Create listings with photo upload and stock units (`piece` / `kg`)
+- **AI Listing Assistant** (Gemini) drafts description, category, and demand notes
+- **AI price fairness** checks discounts against an expiry-aware pricing curve
+- Sales analytics, per-product performance, and urgency / risk alerts
+
+### Admin control panel
+- Live overview: revenue, orders, customers, sellers, stock health, charts
+- Date filters: Today · 7d · 30d · 90d · Year · Custom range
+- User management: search, suspend / ban / restore, flags, internal notes
+- Seller application approval and product archive / restore
+- Super Admin–only admin team management
+- Order status updates and audit activity
+
+<p align="center">
+  <img src="docs/assets/lastcall-readme-features.jpg" alt="Clear Cut product and seller experience" width="100%" />
+</p>
+
+---
 
 ## Tech stack
 
-Next.js 16 · React 19 · Tailwind CSS 4 · Supabase (Auth + Postgres) · Google Gemini
+| Layer | Choice |
+| --- | --- |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS 4 |
+| Backend / Auth / DB | Supabase (Auth, Postgres, RLS, RPCs) |
+| AI | Google Gemini (+ local pricing fallback) |
+| Hosting | Vercel |
 
-## Quick start
+---
+
+## Project structure
+
+```text
+src/
+  app/                 # Routes: shop, seller, admin, auth, APIs
+  components/          # UI for marketplace, seller, admin
+  lib/                 # Authz, pricing, AI, analytics helpers
+  data/                # Seed / demo catalog
+migrations/            # Ordered SQL migrations for Supabase
+docs/                  # Admin setup, architecture notes, assets
+scripts/               # Admin bootstrap & utilities
+```
+
+---
+
+## Getting started
+
+### Prerequisites
+- Node.js 20+
+- A Supabase project
+- (Optional) Gemini API key for richer AI listing assist
+
+### 1. Clone & install
 
 ```bash
 git clone https://github.com/Eshtiaq-a/Clear-Cut-.git
@@ -44,15 +114,69 @@ npm install
 cp .env.example .env.local
 ```
 
-Run SQL migrations `001` → `005` from `migrations/` in the Supabase SQL Editor, then:
+### 2. Configure environment
+
+Edit `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key   # server-only
+GEMINI_API_KEY=your_gemini_key                    # optional
+```
+
+> Never expose `SUPABASE_SERVICE_ROLE_KEY` or `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix.
+
+### 3. Apply database migrations
+
+In the **Supabase SQL Editor**, run the files in `migrations/` **in order**:
+
+`001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010`
+
+### 4. Run locally
 
 ```bash
 npm run dev
+```
 
+Open [http://localhost:3000](http://localhost:3000).
+
+### Useful commands
+
+```bash
+npm run typecheck
+npm test
+npm run bootstrap:admin -- you@example.com
+```
+
+Admin setup details: [`docs/ADMIN.md`](docs/ADMIN.md)
+
+---
+
+## Roles
+
+| Role | Access |
+| --- | --- |
+| **Customer** | Shop, cart, COD checkout, wishlist, impact |
+| **Seller** | Approved sellers manage listings & analytics |
+| **Admin** | Marketplace ops: users, applications, products, orders |
+| **Super Admin** | Everything Admin can do + promote / revoke admins |
+
+The first Super Admin is provisioned securely via SQL or `scripts/bootstrap-admin.ts` — there is no public “register as admin” path.
+
+---
+
+## Live demo
+
+**Production:** [https://clear-cut-seven.vercel.app](https://clear-cut-seven.vercel.app)
+
+---
 
 ## Team
 
-Carpe Diem
+**Carpe Diem** · East West University, Bangladesh
+
+---
 
 ## License
 
