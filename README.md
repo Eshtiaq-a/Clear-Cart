@@ -119,6 +119,15 @@ git clone https://github.com/Eshtiaq-a/Clear-Cut-.git
 cd Clear-Cut-
 npm install
 cp .env.example .env.local
+<<<<<<< HEAD
+=======
+```
+
+
+### 2. Run locally
+
+```bash
+>>>>>>> 80eb9e1a5a196548ab83fff005637d1be59758be
 npm run dev
 ```
 
