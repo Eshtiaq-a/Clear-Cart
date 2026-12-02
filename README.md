@@ -119,19 +119,10 @@ git clone https://github.com/Eshtiaq-a/Clear-Cut-.git
 cd Clear-Cut-
 npm install
 cp .env.example .env.local
-<<<<<<< HEAD
-=======
-```
-
-
-### 2. Run locally
-
-```bash
->>>>>>> 80eb9e1a5a196548ab83fff005637d1be59758be
 npm run dev
 ```
 
-Fill `.env.local` with your Supabase public URL and anon key (see `.env.example`).  
+Fill `.env.local` with your public Supabase URL and anon key (see `.env.example`).  
 Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
