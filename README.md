@@ -125,26 +125,8 @@ npm install
 cp .env.example .env.local
 ```
 
-### 2. Configure environment
 
-Edit `.env.local`:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key   # server-only
-GEMINI_API_KEY=your_gemini_key                    # optional
-```
-
-> Never expose `SUPABASE_SERVICE_ROLE_KEY` or `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix.
-
-### 3. Apply database migrations
-
-In the **Supabase SQL Editor**, run the files in `migrations/` **in order**:
-
-`001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010`
-
-### 4. Run locally
+### 2. Run locally
 
 ```bash
 npm run dev
