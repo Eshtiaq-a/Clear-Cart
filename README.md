@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/lastcall-readme-icon.jpg" alt="Clear Cut" width="88" />
-</p>
-
 <h1 align="center">Clear Cut</h1>
 
 <p align="center">
@@ -22,8 +18,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/lastcall-readme-banner.jpg" alt="Clear Cut marketplace banner" width="100%" />
+  <img src="docs/assets/clearcut-readme-banner.jpg" alt="Clear Cut product catalog collage" width="100%" />
 </p>
+
+<p align="center"><em>Real product imagery from the Clear Cut catalog</em></p>
 
 ---
 
@@ -39,6 +37,23 @@ Every day, shops and brands are left with surplus stock and products approaching
 | Live expiry countdown | Sales & product analytics | Seller application approval |
 | Cart + Cash on Delivery (COD) | Risk alerts for aging stock | User suspend / ban / roles |
 | Personal impact stats | Piece or kg stock units | Revenue & order dashboards |
+
+---
+
+## Catalog preview
+
+<p align="center">
+  <img src="docs/assets/readme/yogurt.jpg" alt="Premium Greek Yogurt" width="24%" />
+  <img src="docs/assets/readme/bread.jpg" alt="Artisan Brown Bread" width="24%" />
+  <img src="docs/assets/readme/strawberries.jpg" alt="Organic Fresh Strawberries" width="24%" />
+  <img src="docs/assets/readme/tshirt.jpg" alt="Classic Cotton T-Shirt" width="24%" />
+</p>
+<p align="center">
+  <img src="docs/assets/readme/sneakers.jpg" alt="Running Sneakers" width="24%" />
+  <img src="docs/assets/readme/coffee.jpg" alt="Ceramic Pour-Over Coffee Set" width="24%" />
+  <img src="docs/assets/readme/phone.jpg" alt="Smartphone clearance" width="24%" />
+  <img src="docs/assets/readme/laptop.jpg" alt="Laptop clearance" width="24%" />
+</p>
 
 ---
 
@@ -64,10 +79,6 @@ Every day, shops and brands are left with surplus stock and products approaching
 - Seller application approval and product archive / restore
 - Super Admin–only admin team management
 - Order status updates and audit activity
-
-<p align="center">
-  <img src="docs/assets/lastcall-readme-features.jpg" alt="Clear Cut product and seller experience" width="100%" />
-</p>
 
 ---
 
