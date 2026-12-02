@@ -17,26 +17,69 @@
   <img src="https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white" alt="Vercel" />
 </p>
 
+---
+
+## Homepage
+
+The storefront opens on a focused first viewport: brand, one clear promise, search, and a path into the catalog.
+
 <p align="center">
-  <img src="docs/assets/clearcut-readme-banner.jpg" alt="Clear Cut product catalog collage" width="100%" />
+  <img src="docs/assets/clearcut-home.png" alt="Clear Cut homepage" width="100%" />
 </p>
 
-<p align="center"><em>Real product imagery from the Clear Cut catalog</em></p>
+**What shoppers see first**
+- Brand: **Clear Cut**
+- Promise: rescue good surplus / near-expiry products before they go to waste
+- Search for fresh finds, plus trust signals (verified sellers, simple returns, less waste)
+- Browse categories and featured deals below the fold
 
 ---
 
-## Overview
+## Product page — what you see and why
 
-Every day, shops and brands are left with surplus stock and products approaching expiry. Much of it is discarded — while shoppers still struggle with full-price essentials.
+Opening a product is designed for a fast, confident purchase decision — especially when expiry or limited stock matters.
 
-**Clear Cut** connects verified sellers with customers looking for fair discounts on quality goods before they go to waste. Sellers list surplus inventory. Shoppers save money. Less product ends up as waste.
+<p align="center">
+  <img src="docs/assets/clearcut-product.png" alt="Clear Cut product detail page" width="100%" />
+</p>
 
-| For shoppers | For sellers | For operators |
-| --- | --- | --- |
-| Discounted surplus & near-expiry finds | Fast listing with AI assist | Full marketplace admin panel |
-| Live expiry countdown | Sales & product analytics | Seller application approval |
-| Cart + Cash on Delivery (COD) | Risk alerts for aging stock | User suspend / ban / roles |
-| Personal impact stats | Piece or kg stock units | Revenue & order dashboards |
+| On the page | Why it’s there |
+| --- | --- |
+| **Product gallery** | Shows the real item clearly before buying |
+| **Verified seller badge** | Builds trust — sellers are reviewed before they can sell |
+| **Discounted price + original price** | Makes the savings obvious in BDT |
+| **Live expiry countdown** | Near-expiry items need urgency without hiding the date |
+| **Stock / availability** | Prevents overselling; supports piece or kg units |
+| **“Why this price?”** | Explains the clearance logic in plain language |
+| **CO₂ / waste impact** | Shows the environmental upside of buying rescued goods |
+| **AI price fairness** | Helps shoppers judge whether the discount is reasonable |
+| **Quantity + Add to cart + Wishlist** | Core purchase actions |
+| **Related products / recently viewed** | Helps discovery without leaving the shopping flow |
+
+Checkout is **Cash on Delivery (COD)** for a Dhaka-first experience.
+
+---
+
+## Features
+
+### For shoppers
+- Browse, search, categories, wishlist, and cart
+- Expiry countdowns on cards and product pages
+- Clearance pricing with savings callouts
+- Personal impact stats (items rescued, money saved, waste avoided)
+
+### For sellers
+- Apply to sell, then manage listings from the seller workspace
+- Photo upload and stock units (`piece` / `kg`)
+- AI listing assistant for description, category, and demand notes
+- AI price fairness guidance against an expiry-aware pricing curve
+- Sales analytics, product performance, and aging-stock risk alerts
+
+### For marketplace operators
+- Overview dashboards with real metrics and charts
+- Seller application review
+- Catalog moderation and order status updates
+- Account controls for marketplace safety
 
 ---
 
@@ -57,123 +100,35 @@ Every day, shops and brands are left with surplus stock and products approaching
 
 ---
 
-## Features
-
-### Marketplace
-- Product browsing, search, categories, wishlist, and cart
-- Expiry-aware pricing signals and live countdown timers
-- Cash on Delivery checkout for Dhaka-first delivery
-- Impact tracking: items rescued, money saved, waste avoided (FAO-based CO₂ estimates)
-
-### Seller workspace
-- Apply to sell → admin review → approved seller dashboard
-- Create listings with photo upload and stock units (`piece` / `kg`)
-- **AI Listing Assistant** (Gemini) drafts description, category, and demand notes
-- **AI price fairness** checks discounts against an expiry-aware pricing curve
-- Sales analytics, per-product performance, and urgency / risk alerts
-
-### Admin control panel
-- Live overview: revenue, orders, customers, sellers, stock health, charts
-- Date filters: Today · 7d · 30d · 90d · Year · Custom range
-- User management: search, suspend / ban / restore, flags, internal notes
-- Seller application approval and product archive / restore
-- Super Admin–only admin team management
-- Order status updates and audit activity
-
----
-
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4 |
-| Backend / Auth / DB | Supabase (Auth, Postgres, RLS, RPCs) |
+| Backend / Auth / DB | Supabase (Auth, Postgres, RLS) |
 | AI | Google Gemini (+ local pricing fallback) |
 | Hosting | Vercel |
 
 ---
 
-## Project structure
-
-```text
-src/
-  app/                 # Routes: shop, seller, admin, auth, APIs
-  components/          # UI for marketplace, seller, admin
-  lib/                 # Authz, pricing, AI, analytics helpers
-  data/                # Seed / demo catalog
-migrations/            # Ordered SQL migrations for Supabase
-docs/                  # Admin setup, architecture notes, assets
-scripts/               # Admin bootstrap & utilities
-```
-
----
-
 ## Getting started
-
-### Prerequisites
-- Node.js 20+
-- A Supabase project
-- (Optional) Gemini API key for richer AI listing assist
-
-### 1. Clone & install
 
 ```bash
 git clone https://github.com/Eshtiaq-a/Clear-Cut-.git
 cd Clear-Cut-
 npm install
 cp .env.example .env.local
-```
-
-### 2. Configure environment
-
-Edit `.env.local`:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key   # server-only
-GEMINI_API_KEY=your_gemini_key                    # optional
-```
-
-> Never expose `SUPABASE_SERVICE_ROLE_KEY` or `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix.
-
-### 3. Apply database migrations
-
-In the **Supabase SQL Editor**, run the files in `migrations/` **in order**:
-
-`001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010`
-
-### 4. Run locally
-
-```bash
 npm run dev
 ```
 
+Fill `.env.local` with your Supabase public URL and anon key (see `.env.example`).  
 Open [http://localhost:3000](http://localhost:3000).
-
-### Useful commands
 
 ```bash
 npm run typecheck
 npm test
-npm run bootstrap:admin -- you@example.com
 ```
-
-Admin setup details: [`docs/ADMIN.md`](docs/ADMIN.md)
-
----
-
-## Roles
-
-| Role | Access |
-| --- | --- |
-| **Customer** | Shop, cart, COD checkout, wishlist, impact |
-| **Seller** | Approved sellers manage listings & analytics |
-| **Admin** | Marketplace ops: users, applications, products, orders |
-| **Super Admin** | Everything Admin can do + promote / revoke admins |
-
-The first Super Admin is provisioned securely via SQL or `scripts/bootstrap-admin.ts` — there is no public “register as admin” path.
 
 ---
 
@@ -185,7 +140,7 @@ The first Super Admin is provisioned securely via SQL or `scripts/bootstrap-admi
 
 ## Team
 
-**Carpe Diem** · East West University, Bangladesh
+**Carpe Diem team**
 
 ---
 
