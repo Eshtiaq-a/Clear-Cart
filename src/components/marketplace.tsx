@@ -310,8 +310,24 @@ export function FlashDeals({ products }: { products: readonly Product[] }) {
 export function SellerCta() {
   return (
     <section className="seller-cta container">
-      <div className="seller-cta-copy"><Badge tone="mint"><Icon name="spark" size={14} /> For thoughtful businesses</Badge><h2>Turn surplus into<br /><em>something good.</em></h2><p>Join sellers who are recovering value, reaching new customers, and keeping quality products in use.</p><Link className="button button-primary" href="/seller">Start selling with us <Icon name="arrow" size={17} /></Link></div>
-      <div className="seller-cta-art"><div className="seller-circle circle-one" /><div className="seller-circle circle-two" /><div className="seller-card"><span>SELLER SCORE</span><strong>4.9</strong><small>Trusted by the Clear Cart community</small></div></div>
+      <div className="seller-cta-copy">
+        <Badge tone="mint"><Icon name="spark" size={14} /> For thoughtful businesses</Badge>
+        <h2>Turn surplus into<br /><em>something good.</em></h2>
+        <p>Join sellers who are recovering value, reaching new customers, and keeping quality products in use.</p>
+        <Link className="button button-primary" href="/seller">
+          Start selling with us <Icon name="arrow" size={17} />
+        </Link>
+      </div>
+      <div className="seller-cta-art" aria-hidden="true">
+        <div className="seller-circle circle-one" />
+        <div className="seller-circle circle-two" />
+        {/* No seller review/rating schema exists — keep a truthful CTA card instead of a fabricated score. */}
+        <div className="seller-card seller-card-truthful">
+          <span>SELLER ACCESS</span>
+          <strong>Admin reviewed</strong>
+          <small>Shops apply and wait for approval before they can list.</small>
+        </div>
+      </div>
     </section>
   );
 }
