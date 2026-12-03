@@ -68,6 +68,13 @@ input:focus-visible {
 .account-menu { position: relative; }
 .account-menu-trigger { align-items: center; background: transparent; border: 0; color: var(--forest); cursor: pointer; display: flex; gap: 7px; padding: 0; }
 .account-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; }
+@media (max-width: 700px) {
+  .header-actions { flex: 0 0 auto; gap: 2px; }
+  .account-menu-trigger .account-name,
+  .account-name { display: none !important; }
+  .site-header, .header-inner { overflow-x: clip; max-width: 100vw; }
+}
+
 .account-dropdown { background: var(--cloud); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(23,51,47,.12); display: grid; min-width: 180px; padding: 8px; position: absolute; right: 0; top: 48px; z-index: 20; }
 .account-dropdown span { border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; margin-bottom: 4px; overflow: hidden; padding: 8px; text-overflow: ellipsis; }
 .account-dropdown a, .account-dropdown button { background: transparent; border: 0; border-radius: 7px; color: var(--foreground); cursor: pointer; font-size: 12px; font-weight: 700; padding: 9px 8px; text-align: left; }
@@ -827,11 +834,20 @@ input:focus-visible {
   gap: 4px;
   min-width: 0;
 }
+.listing-quality-title-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
 .listing-quality-item b {
   color: var(--foreground);
   display: inline;
   font-size: 12px;
-  margin-right: 8px;
+  margin-right: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .listing-quality-item small {
   color: var(--muted);

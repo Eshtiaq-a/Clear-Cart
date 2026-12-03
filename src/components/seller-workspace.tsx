@@ -911,8 +911,10 @@ export function SellerWorkspace({
                   >
                     <span className="listing-quality-mark" aria-hidden="true">{item.ok ? "✓" : "!"}</span>
                     <span>
-                      <b>{item.label}</b>
-                      <span className="listing-quality-severity">{item.severity}</span>
+                      <span className="listing-quality-title-row">
+                        <b>{item.label}</b>
+                        <span className="listing-quality-severity">{item.severity}</span>
+                      </span>
                       <small>{item.detail}</small>
                     </span>
                   </li>
