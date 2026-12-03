@@ -33,7 +33,7 @@ function normalizeDemand(value: unknown): "low" | "medium" | "high" {
   return value === "low" || value === "high" ? value : "medium";
 }
 
-function matchCategory(raw: string | undefined, fallbackName: string): string {
+export function matchCategory(raw: string | undefined, fallbackName: string): string {
   const needle = (raw || "").trim().toLowerCase();
   if (!needle) {
     return guessCategoryFromName(fallbackName);
@@ -46,7 +46,7 @@ function matchCategory(raw: string | undefined, fallbackName: string): string {
   return partial || guessCategoryFromName(fallbackName);
 }
 
-function guessCategoryFromName(name: string): string {
+export function guessCategoryFromName(name: string): string {
   const lower = name.toLowerCase();
   if (/(yogurt|bread|milk|fruit|veg|rice|oil|egg|food|grocery|mango|banana|apple)/.test(lower)) {
     return "Groceries & Food";

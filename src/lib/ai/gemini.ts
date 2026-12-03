@@ -38,12 +38,32 @@ function modelCandidates(preferred?: string): string[] {
   return [...new Set(list)].slice(0, 3);
 }
 
-function buildRequestBody(prompt: string, temperature: number) {
+export type GeminiImageInput = {
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  /** Raw base64 without data: URL prefix. */
+  base64: string;
+};
+
+function buildRequestBody(
+  prompt: string,
+  temperature: number,
+  image?: GeminiImageInput | null,
+  maxOutputTokens = 384,
+) {
+  const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+  if (image?.base64 && image.mimeType) {
+    parts.unshift({
+      inlineData: {
+        mimeType: image.mimeType,
+        data: image.base64,
+      },
+    });
+  }
   return {
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    contents: [{ role: "user", parts }],
     generationConfig: {
       temperature,
-      maxOutputTokens: 384,
+      maxOutputTokens,
     },
   };
 }
@@ -60,6 +80,8 @@ async function callGeminiModel(
   model: string,
   prompt: string,
   temperature: number,
+  image?: GeminiImageInput | null,
+  maxOutputTokens = 384,
 ): Promise<string> {
   // Streaming returns earlier under load than waiting for full generateContent.
   const url =
@@ -74,7 +96,7 @@ async function callGeminiModel(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify(buildRequestBody(prompt, temperature)),
+      body: JSON.stringify(buildRequestBody(prompt, temperature, image, maxOutputTokens)),
     });
 
     if (!response.ok) {
@@ -131,12 +153,18 @@ async function callGeminiModel(
 
 export async function generateGeminiText(
   prompt: string,
-  options?: { temperature?: number; model?: string },
+  options?: {
+    temperature?: number;
+    model?: string;
+    image?: GeminiImageInput | null;
+    maxOutputTokens?: number;
+  },
 ): Promise<string | null> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
 
   const temperature = options?.temperature ?? 0.35;
+  const maxOutputTokens = options?.maxOutputTokens ?? 384;
   const models = modelCandidates(options?.model);
   const errors: string[] = [];
 
@@ -145,7 +173,9 @@ export async function generateGeminiText(
   if (primary.length > 0) {
     try {
       return await Promise.any(
-        primary.map((model) => callGeminiModel(apiKey, model, prompt, temperature)),
+        primary.map((model) =>
+          callGeminiModel(apiKey, model, prompt, temperature, options?.image, maxOutputTokens)
+        ),
       );
     } catch (aggregate) {
       if (aggregate instanceof AggregateError) {
@@ -160,7 +190,14 @@ export async function generateGeminiText(
 
   for (const model of models.slice(2)) {
     try {
-      return await callGeminiModel(apiKey, model, prompt, temperature);
+      return await callGeminiModel(
+        apiKey,
+        model,
+        prompt,
+        temperature,
+        options?.image,
+        maxOutputTokens,
+      );
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }
