@@ -2249,6 +2249,42 @@ input:focus-visible {
   background: var(--sand);
   color: var(--muted);
 }
+.pid-estimate-badge {
+  background: #fff8f1;
+  border: 1px solid #f0d2c0;
+  border-radius: 999px;
+  color: #8a4b32;
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin: 0 0 10px;
+  padding: 4px 9px;
+  text-transform: uppercase;
+}
+.pid-method-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.pid-method-list div {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+}
+.pid-method-list div:first-child { border-top: 0; padding-top: 0; }
+.pid-method-list dt {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 800;
+}
+.pid-method-list dd {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0;
+}
 .pid-env-grid {
   display: grid;
   gap: 18px;

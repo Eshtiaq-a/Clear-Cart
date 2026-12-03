@@ -458,25 +458,64 @@ export function PersonalImpactDashboard() {
           <section className="pid-panel pid-env" aria-labelledby="pid-env-heading">
             <div className="pid-panel-head">
               <div>
+                <p className="pid-estimate-badge">Modeled estimate</p>
                 <h2 id="pid-env-heading">Environmental estimates</h2>
-                <p>Modeled for Groceries &amp; Food only. Not independently verified measurements.</p>
+                <p>
+                  Included only for Groceries &amp; Food purchases with completed status.
+                  Non-food categories contribute 0 environmental mass by design.
+                </p>
               </div>
             </div>
-            <div className="pid-env-grid">
-              <div>
-                <span className="pid-metric-label">Estimated food waste diverted</span>
-                <strong>{formatWasteKg(report.totals.wasteKg)}</strong>
-                <span className="pid-metric-note">
-                  From {report.totals.foodUnitsRescued} grocery unit{report.totals.foodUnitsRescued === 1 ? "" : "s"}
+            {report.totals.foodUnitsRescued > 0 ? (
+              <>
+                <div className="pid-env-grid">
+                  <div>
+                    <span className="pid-metric-label">Estimated food waste diverted</span>
+                    <strong>{formatWasteKg(report.totals.wasteKg)}</strong>
+                    <span className="pid-metric-note">
+                      From {report.totals.foodUnitsRescued} grocery unit{report.totals.foodUnitsRescued === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="pid-metric-label">Estimated food-waste CO₂e</span>
+                    <strong>{formatCo2eKg(report.totals.co2eKg)}</strong>
+                    <span className="pid-metric-note">{report.citation}</span>
+                  </div>
+                </div>
+                <p className="pid-methodology">{report.methodology.environmental}</p>
+              </>
+            ) : (
+              <div className="pid-empty-inline">
+                <strong>No grocery-based environmental estimate yet</strong>
+                <span>
+                  Environmental figures appear only after confirmed or delivered Groceries &amp; Food
+                  purchases. Electronics, fashion, and other non-food categories are excluded.
                 </span>
               </div>
+            )}
+          </section>
+
+          <section className="pid-panel" aria-labelledby="pid-method-heading">
+            <div className="pid-panel-head">
               <div>
-                <span className="pid-metric-label">Estimated food-waste CO₂e</span>
-                <strong>{formatCo2eKg(report.totals.co2eKg)}</strong>
-                <span className="pid-metric-note">{report.citation}</span>
+                <h2 id="pid-method-heading">How these numbers are calculated</h2>
+                <p>Transparent rules so the dashboard stays trustworthy.</p>
               </div>
             </div>
-            <p className="pid-methodology">{report.methodology.environmental}</p>
+            <dl className="pid-method-list">
+              <div>
+                <dt>Eligibility</dt>
+                <dd>{report.methodology.eligibility}</dd>
+              </div>
+              <div>
+                <dt>Savings</dt>
+                <dd>{report.methodology.savings}</dd>
+              </div>
+              <div>
+                <dt>Products rescued</dt>
+                <dd>{report.methodology.rescued}</dd>
+              </div>
+            </dl>
           </section>
         </>
       )}
