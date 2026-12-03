@@ -21,6 +21,20 @@ export type PriceFairnessResult = {
   source: "gemini" | "rules";
 };
 
+const FAIRNESS_LABELS = new Set<PriceFairnessResult["label"]>([
+  "fair",
+  "good-deal",
+  "aggressive",
+  "too-high",
+  "blocked",
+]);
+
+export function normalizeFairnessLabel(value: unknown): PriceFairnessResult["label"] | null {
+  return typeof value === "string" && FAIRNESS_LABELS.has(value as PriceFairnessResult["label"])
+    ? (value as PriceFairnessResult["label"])
+    : null;
+}
+
 export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFairnessResult {
   const pricing = computeSuggestedPrice({
     original_price: input.original_price,
@@ -28,6 +42,7 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
     demand_level: input.demand_level,
     stock: input.stock,
     price_floor: input.price_floor,
+    category: input.category,
   });
 
   if (pricing.blocked) {
@@ -35,7 +50,10 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
       score: 0,
       label: "blocked",
       summary: pricing.blockedReason || "Pricing is blocked for this product.",
-      reasons: pricing.reasons,
+      reasons: [
+        ...pricing.reasons,
+        "Heuristic rule engine — not a live market price feed.",
+      ],
       suggestedPrice: pricing.suggestedPrice,
       source: "rules",
     };
@@ -48,7 +66,7 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
     : 0;
 
   let label: PriceFairnessResult["label"] = "fair";
-  let summary = "This discounted price aligns with Clear Cart's expiry-aware AI pricing curve.";
+  let summary = "This discounted price aligns with Clear Cart's expiry-aware pricing heuristic (not live market data).";
   let score = 82;
 
   if (deltaPct > 18) {
@@ -58,11 +76,11 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
   } else if (deltaPct > 8) {
     label = "aggressive";
     score = 60;
-    summary = "A bit above the AI suggestion; still sellable, but urgency is weaker.";
+    summary = "A bit above the heuristic suggestion; still sellable, but urgency is weaker.";
   } else if (deltaPct < -12) {
     label = "good-deal";
     score = 92;
-    summary = "Strong deal versus the AI suggestion — likely to clear stock before expiry.";
+    summary = "Strong deal versus the rule-based suggestion — likely to clear stock before expiry.";
   } else if (deltaPct < -4) {
     label = "good-deal";
     score = 88;
@@ -75,7 +93,8 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
     summary,
     reasons: [
       ...pricing.reasons,
-      `AI suggested around ৳${suggested}; listed at ৳${Math.round(discounted)}.`,
+      `Rule-based suggestion around ৳${suggested}; listed at ৳${Math.round(discounted)}.`,
+      "This is an expiry/stock heuristic, not a scraped competitor market comparison.",
     ],
     suggestedPrice: suggested,
     source: "rules",
@@ -90,8 +109,8 @@ export async function assessPriceFairness(input: PriceFairnessInput): Promise<Pr
 
   const prompt = `You are Clear Cart's price-fairness checker for near-expiry clearance in Bangladesh (BDT).
 Return ONLY JSON with keys: score (0-100 number), label ("fair"|"good-deal"|"aggressive"|"too-high"|"blocked"), summary (1 sentence), reasons (array of short strings).
-Compare the listed discounted price to an expiry-aware fair price.
-
+Compare the listed discounted price to the rule-engine suggested price.
+Do not invent competitor market prices or claim live market data. Keep suggestedPrice narrative aligned with the rule engine figure.
 Product: ${JSON.stringify(input)}
 Rule engine suggestion: ${JSON.stringify(fallback)}
 `;
@@ -101,21 +120,23 @@ Rule engine suggestion: ${JSON.stringify(fallback)}
     if (!text) return fallback;
     const parsed = extractJsonObject<{
       score?: number;
-      label?: PriceFairnessResult["label"];
+      label?: string;
       summary?: string;
       reasons?: string[];
     }>(text);
-    if (!parsed?.summary || !parsed.label) return fallback;
+    const label = normalizeFairnessLabel(parsed?.label);
+    if (!parsed?.summary || !label) return fallback;
 
     return {
       score: Number.isFinite(Number(parsed.score))
         ? Math.max(0, Math.min(100, Math.round(Number(parsed.score))))
         : fallback.score,
-      label: parsed.label,
+      label,
       summary: parsed.summary.trim(),
       reasons: Array.isArray(parsed.reasons)
         ? parsed.reasons.map(String).filter(Boolean).slice(0, 5)
         : fallback.reasons,
+      // Always keep the deterministic engine price — Gemini narrates only.
       suggestedPrice: fallback.suggestedPrice,
       source: "gemini",
     };

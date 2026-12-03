@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildRuleBasedListingAssist } from "./listing-assist.ts";
+import {
+  buildRuleBasedListingAssist,
+  descriptionHasUnsupportedClaims,
+  descriptionMentionsProduct,
+  sanitizeListingAssistResult,
+} from "./listing-assist.ts";
 
 describe("AI listing assist (rules fallback)", () => {
   it("builds a clearance description and category guess", () => {
@@ -39,5 +44,27 @@ describe("AI listing assist (rules fallback)", () => {
 
     assert.ok(result.quality_flags.some((flag) => /date/i.test(flag)));
     assert.ok(result.quality_flags.some((flag) => /stock/i.test(flag)));
+  });
+
+  it("rejects ungrounded or claim-inventing Gemini drafts", () => {
+    assert.equal(descriptionMentionsProduct("Fresh dairy deal today", "Greek Yogurt 500g"), false);
+    assert.equal(descriptionMentionsProduct("Greek Yogurt 500g clearance deal", "Greek Yogurt 500g"), true);
+    assert.equal(
+      descriptionHasUnsupportedClaims("FDA-approved miracle yogurt", "Greek Yogurt"),
+      true,
+    );
+    assert.equal(
+      sanitizeListingAssistResult(
+        { name: "Greek Yogurt 500g" },
+        {
+          description: "FDA-approved miracle yogurt with secret ingredients:",
+          suggested_category: "Groceries & Food",
+          demand_level: "medium",
+          listing_tips: [],
+          quality_flags: [],
+        },
+      ),
+      null,
+    );
   });
 });

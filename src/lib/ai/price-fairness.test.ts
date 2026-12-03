@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildRuleBasedPriceFairness } from "./price-fairness.ts";
+import {
+  buildRuleBasedPriceFairness,
+  normalizeFairnessLabel,
+} from "./price-fairness.ts";
 
 describe("AI price fairness (rules fallback)", () => {
   it("marks a near-suggestion price as fair or good-deal", () => {
@@ -30,5 +33,18 @@ describe("AI price fairness (rules fallback)", () => {
 
     assert.equal(result.label, "blocked");
     assert.equal(result.score, 0);
+  });
+
+  it("validates fairness labels and labels heuristics honestly", () => {
+    assert.equal(normalizeFairnessLabel("fair"), "fair");
+    assert.equal(normalizeFairnessLabel("bogus"), null);
+    const result = buildRuleBasedPriceFairness({
+      name: "Bread",
+      original_price: 100,
+      discounted_price: 90,
+      expiry_date: "2099-12-01",
+      stock: 4,
+    });
+    assert.ok(result.reasons.some((reason) => /heuristic|not a scraped competitor/i.test(reason)));
   });
 });

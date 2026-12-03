@@ -1,9 +1,14 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { assessPriceFairness } from "@/lib/ai/price-fairness";
 
+/** Keep parity with listing-assist under free-tier Gemini latency. */
+export const maxDuration = 30;
+
 export async function POST(request: NextRequest) {
   try {
     // Ensure GEMINI_API_KEY is read at request time, not build/prerender time.
+    // Left intentionally unauthenticated so product detail pages can show fairness
+    // to shoppers; listing-assist remains seller-gated.
     await connection();
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "Product";

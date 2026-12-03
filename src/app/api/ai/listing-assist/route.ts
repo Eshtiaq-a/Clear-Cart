@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { assistListing } from "@/lib/ai/listing-assist";
+import { requireApprovedSeller } from "@/lib/authz";
 
 /** Gemini free-tier can take 15–20s when overloaded. */
 export const maxDuration = 30;
@@ -8,6 +9,11 @@ export async function POST(request: NextRequest) {
   try {
     // Ensure GEMINI_API_KEY is read at request time, not build/prerender time.
     await connection();
+    const authz = await requireApprovedSeller();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
+
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     if (!name) {

@@ -80,6 +80,74 @@ function isFoodCategory(category: string): boolean {
   return FOOD_CATEGORIES.has(category);
 }
 
+/** Reject Gemini copy that does not mention the product name. */
+export function descriptionMentionsProduct(description: string, name: string): boolean {
+  const cleanedName = name.trim().toLowerCase();
+  if (!cleanedName) return false;
+  const desc = description.toLowerCase();
+  if (desc.includes(cleanedName)) return true;
+  const tokens = cleanedName.split(/[^a-z0-9]+/).filter((token) => token.length > 2);
+  if (tokens.length === 0) return false;
+  const hits = tokens.filter((token) => desc.includes(token)).length;
+  return hits >= Math.min(2, tokens.length);
+}
+
+/**
+ * Block common invented marketing/certification claims unless the seller already
+ * typed them into name or notes. Does not invent replacements — falls back to rules.
+ */
+export function descriptionHasUnsupportedClaims(
+  description: string,
+  sellerText: string,
+): boolean {
+  const patterns = [
+    /\borganic certified\b/i,
+    /\bfda[- ]approved\b/i,
+    /\biso[- ]certified\b/i,
+    /\bclinically proven\b/i,
+    /\bhalal certified\b/i,
+    /\bexport quality guaranteed\b/i,
+    /\b100%\s*natural cure\b/i,
+    /\bdoctor recommended\b/i,
+    /\bnutritional facts?\b/i,
+    /\bingredients?:\b/i,
+  ];
+  const seller = sellerText.toLowerCase();
+  for (const pattern of patterns) {
+    if (pattern.test(description) && !pattern.test(seller)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function sanitizeListingAssistResult(
+  input: ListingAssistInput,
+  candidate: Omit<ListingAssistResult, "source" | "fallbackReason">,
+): ListingAssistResult | null {
+  const description = candidate.description.trim();
+  if (!description) return null;
+  if (!descriptionMentionsProduct(description, input.name)) return null;
+  const sellerText = `${input.name} ${input.description || ""}`;
+  if (descriptionHasUnsupportedClaims(description, sellerText)) return null;
+
+  return {
+    description,
+    suggested_category: matchCategory(candidate.suggested_category, input.name),
+    demand_level: normalizeDemand(candidate.demand_level),
+    listing_tips: Array.isArray(candidate.listing_tips)
+      ? candidate.listing_tips.map(String).filter(Boolean).slice(0, 4)
+      : [
+        "Use a clear product photo of the actual item.",
+        "Set a price floor so AI discounts never go below your minimum.",
+      ],
+    quality_flags: Array.isArray(candidate.quality_flags)
+      ? candidate.quality_flags.map(String).filter(Boolean).slice(0, 5)
+      : [],
+    source: "gemini",
+  };
+}
+
 export function buildRuleBasedListingAssist(
   input: ListingAssistInput,
   fallbackReason?: string,
@@ -191,8 +259,14 @@ export async function assistListing(input: ListingAssistInput): Promise<ListingA
   }
 
   const prompt = `Clear Cart clearance marketplace (Bangladesh, BDT). Return ONLY JSON:
-{"description":"2 short English sentences, product-specific","suggested_category":"one of: ${categoryNames.join(" | ")}","demand_level":"low|medium|high","listing_tips":["tip1","tip2"],"quality_flags":[]}
-For electronics do not use food-expiry wording.
+{"description":"2 short English sentences that include the product name","suggested_category":"one of: ${categoryNames.join(" | ")}","demand_level":"low|medium|high","listing_tips":["tip1","tip2"],"quality_flags":[]}
+Rules:
+- Use only facts supplied below. Do not invent ingredients, certifications, brand claims, nutritional facts, health benefits, origin, or expiry dates.
+- Do not invent storage claims or safety guarantees.
+- For electronics / non-food, do not use food-expiry wording.
+- Keep the product name visible in the description.
+- suggested_category must be one of the listed taxonomy names.
+Seller notes (optional, may be empty): ${input.description || ""}
 Product: name=${input.name}; category=${input.category || ""}; price=${input.original_price ?? ""}; stock=${input.stock ?? ""} ${input.stock_unit || "piece"}; expiry=${input.expiry_date || ""}; demand=${input.demand_level || ""}`;
 
   try {
@@ -214,21 +288,20 @@ Product: name=${input.name}; category=${input.category || ""}; price=${input.ori
       return buildRuleBasedListingAssist(input, "Gemini response could not be parsed as listing JSON.");
     }
 
-    return {
-      description: parsed.description.trim(),
-      suggested_category: matchCategory(parsed.suggested_category, input.name),
+    const sanitized = sanitizeListingAssistResult(input, {
+      description: parsed.description,
+      suggested_category: parsed.suggested_category || "",
       demand_level: normalizeDemand(parsed.demand_level),
-      listing_tips: Array.isArray(parsed.listing_tips)
-        ? parsed.listing_tips.map(String).filter(Boolean).slice(0, 4)
-        : [
-          "Use a clear product photo of the actual item.",
-          "Set a price floor so AI discounts never go below your minimum.",
-        ],
-      quality_flags: Array.isArray(parsed.quality_flags)
-        ? parsed.quality_flags.map(String).filter(Boolean).slice(0, 5)
-        : [],
-      source: "gemini",
-    };
+      listing_tips: Array.isArray(parsed.listing_tips) ? parsed.listing_tips.map(String) : [],
+      quality_flags: Array.isArray(parsed.quality_flags) ? parsed.quality_flags.map(String) : [],
+    });
+    if (!sanitized) {
+      return buildRuleBasedListingAssist(
+        input,
+        "Gemini draft looked ungrounded or invented unsupported claims — used the local draft instead.",
+      );
+    }
+    return sanitized;
   } catch (error) {
     console.warn("Gemini listing assist fell back to rules:", error);
     return buildRuleBasedListingAssist(
