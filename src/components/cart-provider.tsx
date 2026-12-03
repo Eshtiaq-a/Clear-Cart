@@ -5,11 +5,16 @@ import { getCart, setCart, type CartItem } from "@/lib/demo-commerce";
 import type { Product } from "@/data/products";
 import { mapProductRow } from "@/lib/map-product";
 
+export type AddItemResult =
+  | { ok: true }
+  | { ok: false; unauthorized: true }
+  | { ok: false; unauthorized?: false; error: string };
+
 type CartContextValue = {
   items: CartItem[];
   uniqueCount: number;
   itemCount: number;
-  addItem: (product: Product, quantity?: number) => Promise<boolean>;
+  addItem: (product: Product, quantity?: number) => Promise<AddItemResult>;
   cartError: string;
   updateQuantity: (id: string, quantity: number) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
@@ -86,7 +91,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart(next);
   }
 
-  async function addItem(product: Product, quantity = 1): Promise<boolean> {
+  async function addItem(product: Product, quantity = 1): Promise<AddItemResult> {
     setCartError("");
     try {
       if (!product.id || product.status === "sold-out" || product.remainingStock <= 0) {
@@ -99,6 +104,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ product_id: product.id, quantity: safeQuantity }),
       });
       if (!response.ok) {
+        if (response.status === 401) {
+          setCartError("Please log in to continue.");
+          return { ok: false, unauthorized: true };
+        }
         const body = await response.json().catch(() => null);
         throw new Error(body?.error || "Unable to add this product to the cart.");
       }
@@ -113,11 +122,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         : [...latest, { id: product.id, cartItemId: serverItem.id, quantity: safeQuantity, product }]);
       const { trackProductEvent } = await import("@/lib/product-analytics");
       void trackProductEvent(product.id, "cart_add");
-      return true;
+      return { ok: true };
     } catch (error) {
       console.error("Add to cart error:", error);
-      setCartError(error instanceof Error ? error.message : "Unable to add this product to the cart.");
-      return false;
+      const message = error instanceof Error ? error.message : "Unable to add this product to the cart.";
+      setCartError(message === "Unauthorized" ? "Please log in to continue." : message);
+      return { ok: false, error: message };
     }
   }
 

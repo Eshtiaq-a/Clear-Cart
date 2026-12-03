@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export default function LoginPage() {
+function safeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  return raw;
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,7 +36,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/");
+      router.replace(safeNextPath(searchParams.get("next")));
       router.refresh();
     } catch (caughtError) {
       console.error("Unexpected login error:", caughtError);
@@ -45,40 +51,50 @@ export default function LoginPage() {
   }
 
   return (
+    <>
+      <p className="eyebrow">Welcome back</p>
+      <h1>Log in to Clear Cart</h1>
+      <p className="auth-description">Pick up where you left off.</p>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label>
+          Email
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+          />
+        </label>
+        <label>
+          Password
+          <input
+            required
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </label>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button className="button button-secondary auth-submit" disabled={isSubmitting} type="submit">
+          {isSubmitting ? "Logging in..." : "Log in"}
+        </button>
+      </form>
+      <p className="auth-switch">
+        New to Clear Cart? <Link href="/signup">Create an account</Link>
+      </p>
+    </>
+  );
+}
+
+export default function LoginPage() {
+  return (
     <main className="auth-page">
       <section className="auth-card">
-        <p className="eyebrow">Welcome back</p>
-        <h1>Log in to Clear Cart</h1>
-        <p className="auth-description">Pick up where you left off.</p>
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <label>
-            Email
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-            />
-          </label>
-          <label>
-            Password
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-            />
-          </label>
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="button button-secondary auth-submit" disabled={isSubmitting} type="submit">
-            {isSubmitting ? "Logging in..." : "Log in"}
-          </button>
-        </form>
-        <p className="auth-switch">
-          New to Clear Cart? <Link href="/signup">Create an account</Link>
-        </p>
+        <Suspense fallback={<p className="auth-description">Loading…</p>}>
+          <LoginForm />
+        </Suspense>
       </section>
     </main>
   );

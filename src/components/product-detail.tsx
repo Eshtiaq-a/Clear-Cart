@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Product } from "@/data/products";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
@@ -23,11 +24,13 @@ import { computeSuggestedPrice } from "@/lib/pricing";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductDetail({ product, related = [] }: { product: Product; related?: readonly Product[] }) {
+  const router = useRouter();
   const { addItem, cartError } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [saved, setSaved] = useState(() => getWishlist().includes(product.id));
   const [added, setAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isBuying, setIsBuying] = useState(false);
   const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
 
   useEffect(() => {
@@ -113,11 +116,28 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   }
 
   async function handleAddToCart() {
-    if (product.status === "sold-out" || maxQuantity < 1 || isAdding) return;
+    if (product.status === "sold-out" || maxQuantity < 1 || isAdding || isBuying) return;
     setIsAdding(true);
-    await addItem(product, quantity);
-    setAdded(true);
+    const result = await addItem(product, quantity);
+    if (result.ok) {
+      setAdded(true);
+    }
     window.setTimeout(() => setIsAdding(false), 350);
+  }
+
+  async function handleBuyNow() {
+    if (product.status === "sold-out" || maxQuantity < 1 || isAdding || isBuying) return;
+    setIsBuying(true);
+    const result = await addItem(product, quantity);
+    if (result.ok) {
+      router.push("/checkout");
+      return;
+    }
+    setIsBuying(false);
+    if (!result.ok && result.unauthorized) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      router.push(`/login?next=${next}`);
+    }
   }
 
   function updateQuantity(value: number) {
@@ -205,15 +225,25 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
           </div>
 
           {!unavailable ? (
-            <div className="purchase-row">
-              <div className="quantity-control" aria-label="Quantity selector">
-                <button type="button" onClick={() => updateQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity">−</button>
-                <output aria-live="polite">{quantity}</output>
-                <button type="button" onClick={() => updateQuantity(quantity + 1)} disabled={quantity >= maxQuantity} aria-label="Increase quantity">+</button>
+            <>
+              <div className="purchase-row">
+                <div className="quantity-control" aria-label="Quantity selector">
+                  <button type="button" onClick={() => updateQuantity(quantity - 1)} disabled={quantity <= 1 || isBuying} aria-label="Decrease quantity">−</button>
+                  <output aria-live="polite">{quantity}</output>
+                  <button type="button" onClick={() => updateQuantity(quantity + 1)} disabled={quantity >= maxQuantity || isBuying} aria-label="Increase quantity">+</button>
+                </div>
+                <button className="button button-primary detail-add" type="button" onClick={handleAddToCart} disabled={isAdding || isBuying}>{added ? "Added to cart" : "Add to cart"} <Icon name="bag" size={17} /></button>
+                <button className={saved ? "detail-wishlist active" : "detail-wishlist"} type="button" onClick={toggleWishlist} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Icon name="heart" size={19} /></button>
               </div>
-              <button className="button button-primary detail-add" type="button" onClick={handleAddToCart} disabled={isAdding}>{added ? "Added to cart" : "Add to cart"} <Icon name="bag" size={17} /></button>
-              <button className={saved ? "detail-wishlist active" : "detail-wishlist"} type="button" onClick={toggleWishlist} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Icon name="heart" size={19} /></button>
-            </div>
+              <button
+                className="button button-secondary detail-buy-now"
+                type="button"
+                onClick={() => void handleBuyNow()}
+                disabled={isAdding || isBuying}
+              >
+                {isBuying ? "Going to checkout…" : "Buy now"}
+              </button>
+            </>
           ) : (
             <div className="sold-out-actions">
               <button className="button button-secondary" type="button" disabled>
