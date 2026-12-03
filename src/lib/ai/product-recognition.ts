@@ -51,16 +51,37 @@ export function buildRuleBasedProductRecognition(
     confidence_notes: [
       "Text/rules fallback only — no visual claims were invented.",
       fallbackReason || "Gemini vision was not used for this suggestion.",
+      ...SAFETY_DISCLAIMERS,
     ].filter(Boolean),
     source: "rules",
     fallbackReason,
   };
 }
 
-function cleanStringList(value: unknown, limit: number): string[] {
+const EXPIRY_CLAIM_PATTERN =
+  /\b(expir(?:y|es|ed)|best[- ]?before|use[- ]?by|sell[- ]?by|shelf[- ]?life|bb\s*\d|exp\.?\s*\d)\b/i;
+const SAFETY_CLAIM_PATTERN =
+  /\b(safe to eat|food[- ]?safe|spoiled|contaminat\w*|freshness guaranteed)\b/i;
+
+/** Drop invented expiry/safety claims from model text. */
+export function sanitizeRecognitionNotes(value: unknown, limit: number): string[] {
   if (!Array.isArray(value)) return [];
-  return value.map(String).map((item) => item.trim()).filter(Boolean).slice(0, limit);
+  return value
+    .map(String)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .filter((item) => !EXPIRY_CLAIM_PATTERN.test(item) && !SAFETY_CLAIM_PATTERN.test(item))
+    .slice(0, limit);
 }
+
+function cleanStringList(value: unknown, limit: number): string[] {
+  return sanitizeRecognitionNotes(value, limit);
+}
+
+const SAFETY_DISCLAIMERS = [
+  "AI never invents expiry / best-before / use-by dates — enter those from the package label.",
+  "Visual analysis does not certify food safety.",
+] as const;
 
 export async function recognizeProduct(
   input: ProductRecognitionInput,
@@ -122,6 +143,13 @@ Seller-provided category (may be empty): ${input.category || ""}`;
       ? parsed.suggested_name.trim().slice(0, 120)
       : (input.name?.trim() || null);
 
+    const confidence = cleanStringList(parsed.confidence_notes, 4);
+    for (const disclaimer of SAFETY_DISCLAIMERS) {
+      if (!confidence.some((item) => item.includes(disclaimer.slice(0, 24)))) {
+        confidence.push(disclaimer);
+      }
+    }
+
     return {
       suggested_name: suggestedName,
       suggested_category: matchCategory(
@@ -131,7 +159,7 @@ Seller-provided category (may be empty): ${input.category || ""}`;
       visible_characteristics: cleanStringList(parsed.visible_characteristics, 6),
       packaging_notes: cleanStringList(parsed.packaging_notes, 4),
       image_quality_warnings: cleanStringList(parsed.image_quality_warnings, 4),
-      confidence_notes: cleanStringList(parsed.confidence_notes, 4),
+      confidence_notes: confidence.slice(0, 6),
       source: "gemini",
     };
   } catch (error) {

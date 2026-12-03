@@ -19,6 +19,9 @@ export type PriceFairnessResult = {
   reasons: string[];
   suggestedPrice: number;
   source: "gemini" | "rules";
+  /** Always heuristic — never a live competitor market feed. */
+  recommendationBasis: "heuristic";
+  requiresSellerConfirmation: true;
 };
 
 const FAIRNESS_LABELS = new Set<PriceFairnessResult["label"]>([
@@ -56,6 +59,8 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
       ],
       suggestedPrice: pricing.suggestedPrice,
       source: "rules",
+      recommendationBasis: "heuristic",
+      requiresSellerConfirmation: true,
     };
   }
 
@@ -98,6 +103,8 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
     ],
     suggestedPrice: suggested,
     source: "rules",
+    recommendationBasis: "heuristic",
+    requiresSellerConfirmation: true,
   };
 }
 
@@ -127,18 +134,25 @@ Rule engine suggestion: ${JSON.stringify(fallback)}
     const label = normalizeFairnessLabel(parsed?.label);
     if (!parsed?.summary || !label) return fallback;
 
+    const reasons = Array.isArray(parsed.reasons)
+      ? parsed.reasons.map(String).filter(Boolean).slice(0, 4)
+      : fallback.reasons.slice(0, 4);
+    if (!reasons.some((reason) => /heuristic|not .*market/i.test(reason))) {
+      reasons.push("Heuristic recommendation only — not live competitor market data.");
+    }
+
     return {
       score: Number.isFinite(Number(parsed.score))
         ? Math.max(0, Math.min(100, Math.round(Number(parsed.score))))
         : fallback.score,
       label,
       summary: parsed.summary.trim(),
-      reasons: Array.isArray(parsed.reasons)
-        ? parsed.reasons.map(String).filter(Boolean).slice(0, 5)
-        : fallback.reasons,
+      reasons,
       // Always keep the deterministic engine price — Gemini narrates only.
       suggestedPrice: fallback.suggestedPrice,
       source: "gemini",
+      recommendationBasis: "heuristic",
+      requiresSellerConfirmation: true,
     };
   } catch (error) {
     console.warn("Gemini price fairness fell back to rules:", error);

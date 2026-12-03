@@ -729,6 +729,25 @@ input:focus-visible {
 .seller-ai-status {
   font-weight: 600;
 }
+.seller-ai-guardrails {
+  background: #fff8f1;
+  border: 1px solid #f0d2c0;
+  border-radius: 8px;
+  color: #6b4a38;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0;
+  padding: 8px 10px;
+}
+.price-fairness-basis {
+  background: #fff8f1;
+  border: 1px solid #f0d2c0;
+  border-radius: 8px;
+  color: #6b4a38 !important;
+  font-weight: 600;
+  padding: 8px 10px;
+}
 .listing-quality-panel,
 .listing-preview-panel {
   grid-column: 1 / -1;

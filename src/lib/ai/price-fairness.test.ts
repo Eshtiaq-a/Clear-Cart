@@ -20,6 +20,8 @@ describe("AI price fairness (rules fallback)", () => {
     assert.ok(["fair", "good-deal", "aggressive"].includes(result.label));
     assert.ok(result.score > 0);
     assert.equal(result.source, "rules");
+    assert.equal(result.recommendationBasis, "heuristic");
+    assert.equal(result.requiresSellerConfirmation, true);
   });
 
   it("blocks expired products", () => {

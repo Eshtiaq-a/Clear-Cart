@@ -25,9 +25,13 @@ export function PriceFairnessPanel({
   return (
     <div className={`price-fairness-panel tone-${fairness.label}`} aria-live="polite">
       <div className="price-fairness-head">
-        <p className="eyebrow">AI price fairness</p>
+        <p className="eyebrow">Price fairness check</p>
         <strong>{LABELS[fairness.label]} · {fairness.score}/100</strong>
       </div>
+      <p className="price-fairness-basis">
+        Heuristic recommendation (expiry, stock, demand) — not live market comparisons.
+        Suggested prices are never applied automatically.
+      </p>
       <p>{fairness.summary}</p>
       <ul>
         {fairness.reasons.slice(0, 4).map((reason) => (
@@ -35,8 +39,12 @@ export function PriceFairnessPanel({
         ))}
       </ul>
       <div className="price-fairness-meta">
-        <span>AI suggested {money(fairness.suggestedPrice)}</span>
-        <small>{fairness.source === "gemini" ? "Gemini + pricing engine" : "Expiry pricing engine"}</small>
+        <span>Suggested {money(fairness.suggestedPrice)}</span>
+        <small>
+          {fairness.source === "gemini" ? "Gemini narrative + pricing engine" : "Expiry pricing engine"}
+          {" · "}
+          seller confirmation required
+        </small>
       </div>
       {onUseSuggested && fairness.label !== "blocked" && (
         <button
@@ -44,7 +52,7 @@ export function PriceFairnessPanel({
           type="button"
           onClick={() => onUseSuggested(fairness.suggestedPrice)}
         >
-          Use AI suggested price
+          Use suggested price
         </button>
       )}
     </div>

@@ -655,7 +655,10 @@ export function SellerWorkspace({
                 ? "Checking…"
                 : geminiConfigured
                   ? "Connected on this server (falls back to local rules if busy)."
-                  : "Not configured — local rule engine still drafts listings."}
+                  : "Not configured — local rule engine still drafts listings. Add GEMINI_API_KEY in deployment secrets for vision + richer drafts."}
+            </p>
+            <p className="seller-ai-guardrails">
+              Guardrails: AI never invents expiry dates or food-safety conclusions. Pricing suggestions are expiry/stock heuristics — confirm before publishing. Enter use-by / best-before from the package label.
             </p>
             <strong>What is price floor?</strong>
             <p>
@@ -737,6 +740,11 @@ export function SellerWorkspace({
                 {recognition.image_quality_warnings.length > 0 && (
                   <ul>
                     {recognition.image_quality_warnings.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+                {recognition.confidence_notes.length > 0 && (
+                  <ul className="seller-ai-tips">
+                    {recognition.confidence_notes.map((item) => <li key={item}>{item}</li>)}
                   </ul>
                 )}
               </div>

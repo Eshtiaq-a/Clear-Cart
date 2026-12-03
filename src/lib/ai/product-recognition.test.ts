@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildRuleBasedProductRecognition,
+  sanitizeRecognitionNotes,
   suggestCategoryOnly,
 } from "./product-recognition.ts";
 
@@ -14,10 +15,21 @@ describe("product recognition rules fallback", () => {
     assert.equal(result.suggested_category, "Groceries & Food");
     assert.equal(result.visible_characteristics.length, 0);
     assert.ok(result.image_quality_warnings.some((item) => /no product image/i.test(item)));
+    assert.ok(result.confidence_notes.some((item) => /never invents expiry/i.test(item)));
   });
 
   it("keeps suggestions inside the existing taxonomy", () => {
     assert.equal(suggestCategoryOnly("MacBook Pro 14"), "Laptops & Computers");
     assert.equal(suggestCategoryOnly("Running shoes"), "Shoes");
+  });
+
+  it("strips invented expiry and food-safety claims from model notes", () => {
+    const cleaned = sanitizeRecognitionNotes([
+      "Blue carton visible",
+      "Expires 12/2027",
+      "Looks safe to eat",
+      "Best before next week",
+    ], 6);
+    assert.deepEqual(cleaned, ["Blue carton visible"]);
   });
 });
