@@ -79,8 +79,8 @@ async function HomeImpactSection() {
           <em>Real impact.</em>
         </h2>
         <p>
-          Every completed purchase keeps useful products in circulation and helps shoppers save
-          versus original prices.
+          Completed purchases keep useful products in circulation. Environmental totals below are
+          estimates for food items from confirmed and delivered orders — not certified measurements.
         </p>
         <Link className="text-link" href="/account/impact">
           See your impact <Icon name="arrow" size={16} />
@@ -189,8 +189,8 @@ export default function Home() {
                 <em>Real impact.</em>
               </h2>
               <p>
-                Every completed purchase keeps useful products in circulation and helps shoppers save
-                versus original prices.
+                Completed purchases keep useful products in circulation. Environmental totals are
+                estimates for food items from confirmed and delivered orders — not certified measurements.
               </p>
             </div>
             <HomeImpactStatsSkeleton />

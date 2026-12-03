@@ -2,7 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
 import {
   computeOrderImpact,
-  FAO_CO2_CITATION,
+  IMPACT_ESTIMATE_CITATION,
+  IMPACT_METHODOLOGY_SHORT,
+  isCompletedOrderStatus,
   formatCo2eKg,
   formatWasteKg,
 } from "@/lib/impact";
@@ -114,6 +116,17 @@ function renderOrder(order: {
     }),
     1,
   );
+  const status = String(order.status || "");
+  const statusKey = status.toLowerCase();
+  const isCancelledOrFailed = [
+    "cancelled",
+    "canceled",
+    "refunded",
+    "partially_refunded",
+    "failed",
+  ].includes(statusKey);
+  const showCompletedEstimate = isCompletedOrderStatus(status);
+  const showPendingEstimate = statusKey === "pending";
 
   return (
     <MarketplaceShell>
@@ -138,15 +151,31 @@ function renderOrder(order: {
               );
             })}
           </div>
-          <aside className="order-co2-receipt" aria-label="Verified CO₂ impact">
-            <strong>Verified CO₂ impact</strong>
-            <p>
-              Waste avoided: <b>{formatWasteKg(impact.wasteKg)}</b>
-              {" · "}
-              CO₂e avoided: <b>{formatCo2eKg(impact.co2eKg)}</b>
-            </p>
-            <small>{FAO_CO2_CITATION}</small>
-          </aside>
+          {isCancelledOrFailed ? (
+            <aside className="order-co2-receipt" aria-label="Environmental impact">
+              <strong>No environmental estimate</strong>
+              <p>Cancelled, refunded, or failed orders are not counted toward waste or CO₂e estimates.</p>
+            </aside>
+          ) : showCompletedEstimate || showPendingEstimate ? (
+            <aside className="order-co2-receipt" aria-label="Estimated food-waste impact">
+              <strong>
+                {showCompletedEstimate
+                  ? "Estimated food-waste impact"
+                  : "Potential estimate (order still pending)"}
+              </strong>
+              <p>
+                Estimated food waste diverted: <b>{formatWasteKg(impact.wasteKg)}</b>
+                {" · "}
+                Estimated CO₂e: <b>{formatCo2eKg(impact.co2eKg)}</b>
+              </p>
+              <small>
+                {IMPACT_ESTIMATE_CITATION} {IMPACT_METHODOLOGY_SHORT}
+                {showPendingEstimate
+                  ? " Pending orders are not included in platform totals until confirmed or delivered."
+                  : ""}
+              </small>
+            </aside>
+          ) : null}
         </div>
       </section>
     </MarketplaceShell>

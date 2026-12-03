@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import {
-  FAO_CO2_CITATION,
+  IMPACT_ESTIMATE_CITATION,
+  IMPACT_METHODOLOGY_SHORT,
   formatCo2eKg,
   formatImpactMoney,
   formatWasteKg,
@@ -108,15 +109,15 @@ export function HomeImpactStats({
       <div className="impact-stats">
         <StatBlock
           value={payload.itemsRescued.toLocaleString("en-BD")}
-          label="products rescued"
+          label="units from completed orders"
         />
         <StatBlock
           value={formatImpactMoney(payload.moneySaved)}
-          label="customer savings"
+          label="customer savings (est.)"
         />
         <StatBlock
           value={formatWasteKg(payload.wasteKg)}
-          label="estimated waste avoided"
+          label="estimated food waste diverted"
         />
         <StatBlock
           value={formatCo2eKg(payload.co2eKg)}
@@ -126,10 +127,12 @@ export function HomeImpactStats({
       {empty ? (
         <p className="impact-stats-footnote">
           No completed rescues are recorded yet. Totals update from confirmed and delivered orders only.
+          Environmental figures are estimates, not certified measurements.
         </p>
       ) : (
         <p className="impact-stats-footnote">
-          Based on confirmed and delivered orders. Food-waste CO₂e uses the {FAO_CO2_CITATION}.
+          Based on confirmed and delivered orders only. {IMPACT_ESTIMATE_CITATION}{" "}
+          {IMPACT_METHODOLOGY_SHORT}
         </p>
       )}
     </div>

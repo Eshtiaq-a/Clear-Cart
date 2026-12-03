@@ -51,7 +51,7 @@ Opening a product is designed for a fast, confident purchase decision — especi
 | **Live expiry countdown** | Near-expiry items need urgency without hiding the date |
 | **Stock / availability** | Prevents overselling; supports piece or kg units |
 | **“Why this price?”** | Explains the clearance logic in plain language |
-| **CO₂ / waste impact** | Shows the environmental upside of buying rescued goods |
+| **Estimated CO₂ / waste impact** | Illustrative food-waste estimate for grocery listings (not certified) |
 | **AI price fairness** | Helps shoppers judge whether the discount is reasonable |
 | **Quantity + Add to cart + Wishlist** | Core purchase actions |
 | **Related products / recently viewed** | Helps discovery without leaving the shopping flow |
@@ -66,7 +66,7 @@ Checkout is **Cash on Delivery (COD)** for a Dhaka-first experience.
 - Browse, search, categories, wishlist, and cart
 - Expiry countdowns on cards and product pages
 - Clearance pricing with savings callouts
-- Personal impact stats (items rescued, money saved, waste avoided)
+- Personal impact stats from completed orders (units, savings, estimated food-waste figures)
 
 ### For sellers
 - Apply to sell, then manage listings from the seller workspace

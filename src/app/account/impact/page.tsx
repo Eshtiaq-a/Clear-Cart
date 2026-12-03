@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { MarketplaceShell, StatCard } from "@/components/page-shell";
 import {
   computeOrderImpact,
-  FAO_CO2_CITATION,
+  IMPACT_ESTIMATE_CITATION,
+  IMPACT_METHODOLOGY_SHORT,
+  isCompletedOrderStatus,
   formatCo2eKg,
   formatImpactMoney,
   formatWasteKg,
@@ -14,6 +16,7 @@ import {
 
 type OrderPayload = {
   id: string;
+  status?: string | null;
   order_items?: Array<{
     quantity: number;
     price: number;
@@ -21,9 +24,11 @@ type OrderPayload = {
     products?: {
       original_price?: number | null;
       category?: string | null;
+      stock_unit?: string | null;
     } | Array<{
       original_price?: number | null;
       category?: string | null;
+      stock_unit?: string | null;
     }> | null;
   }>;
 };
@@ -48,7 +53,8 @@ export default function ImpactPage() {
         }
         if (!response.ok) throw new Error("Unable to load orders");
         const orders = await response.json() as OrderPayload[];
-        const items = orders.flatMap((order) => {
+        const completed = orders.filter((order) => isCompletedOrderStatus(order.status));
+        const items = completed.flatMap((order) => {
           const rows = Array.isArray(order.order_items) ? order.order_items : [];
           return rows.map((item) => {
             const product = Array.isArray(item.products) ? item.products[0] : item.products;
@@ -59,11 +65,12 @@ export default function ImpactPage() {
                 item.original_price ?? product?.original_price ?? item.price ?? 0,
               ),
               category: product?.category ?? null,
+              stockUnit: product?.stock_unit === "kg" ? "kg" as const : "piece" as const,
             };
           });
         });
         if (active) {
-          setSummary(computeOrderImpact(items, orders.length));
+          setSummary(computeOrderImpact(items, completed.length));
           setError("");
         }
       } catch (caughtError) {
@@ -93,7 +100,10 @@ export default function ImpactPage() {
         <div className="page-intro">
           <p className="eyebrow">Your impact</p>
           <h1>Shopping that adds up.</h1>
-          <p>Every Clear Cart order helps useful products stay in use.</p>
+          <p>
+            Completed Clear Cart orders help keep useful products in use. Environmental figures
+            below are estimates for food items only — not certified measurements.
+          </p>
         </div>
 
         {isLoading ? (
@@ -106,42 +116,42 @@ export default function ImpactPage() {
           </div>
         ) : !summary || summary.orderCount === 0 ? (
           <div className="empty-state">
-            <strong>No orders yet</strong>
-            <span>Place an order to start tracking waste avoided and money saved.</span>
+            <strong>No completed orders yet</strong>
+            <span>
+              Confirmed or delivered orders will appear here. Pending and cancelled orders are
+              not counted.
+            </span>
             <Link className="button button-primary" href="/search">Browse products</Link>
           </div>
         ) : (
           <>
             <div className="stats-grid">
               <StatCard
-                label="Food & goods rescued"
+                label="Units from completed orders"
                 value={String(summary.itemsRescued)}
-                note={`Across ${summary.orderCount} order${summary.orderCount === 1 ? "" : "s"}`}
+                note={`Across ${summary.orderCount} completed order${summary.orderCount === 1 ? "" : "s"}`}
               />
               <StatCard
-                label="Waste avoided"
+                label="Estimated food waste diverted"
                 value={formatWasteKg(summary.wasteKg)}
-                note="Estimated landfill diversion"
+                note="Groceries & Food estimates only"
               />
               <StatCard
-                label="Verified CO₂e avoided"
+                label="Estimated food-waste CO₂e"
                 value={formatCo2eKg(summary.co2eKg)}
-                note={FAO_CO2_CITATION}
+                note={IMPACT_ESTIMATE_CITATION}
               />
               <StatCard
                 label="Money saved"
                 value={formatImpactMoney(summary.moneySaved)}
-                note="Compared with original prices"
+                note="Compared with original prices on completed orders"
               />
             </div>
             <div className="impact-note">
               <span>♧</span>
               <div>
-                <h2>Keep making thoughtful choices</h2>
-                <p>
-                  Food-waste CO₂e uses the FAO benchmark (1 kg avoided ≈ 2.5 kg CO₂e),
-                  so your impact numbers stay scientifically defensible on every receipt.
-                </p>
+                <h2>How we estimate impact</h2>
+                <p>{IMPACT_METHODOLOGY_SHORT}</p>
               </div>
             </div>
           </>

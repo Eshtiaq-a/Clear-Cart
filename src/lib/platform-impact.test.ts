@@ -75,8 +75,8 @@ describe("platform impact eligibility", () => {
     assert.equal(summary.orderCount, 2);
     assert.equal(summary.itemsRescued, 3);
     assert.equal(summary.moneySaved, 230);
-    // Food waste only from the delivered grocery line: 2 * 0.5kg
-    assert.equal(summary.wasteKg, 1.2);
+    // Food waste only from the delivered grocery line: 2 * 0.5kg (beauty excluded from waste)
+    assert.equal(summary.wasteKg, 1);
     assert.equal(summary.co2eKg, 2.5);
   });
 });

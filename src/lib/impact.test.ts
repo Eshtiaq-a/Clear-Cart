@@ -5,8 +5,10 @@ import {
   computeCatalogImpact,
   computeOrderImpact,
   estimateProductImpact,
-  FAO_FOOD_WASTE_CO2E_PER_KG,
+  FOOD_WASTE_CO2E_PER_KG,
+  IMPACT_ESTIMATE_CITATION,
   lineItemSavingsBdt,
+  wasteKgForQuantity,
 } from "./impact.ts";
 
 describe("impact helpers", () => {
@@ -17,8 +19,8 @@ describe("impact helpers", () => {
     ], 1);
     assert.equal(summary.itemsRescued, 3);
     assert.equal(summary.moneySaved, 230);
-    assert.equal(summary.wasteKg, 1.2);
-    // Only food lines use FAO CO₂e: 2 * 0.5kg * 2.5 = 2.5
+    // Food waste only: 2 grocery pieces × 0.5kg = 1.0kg (beauty excluded)
+    assert.equal(summary.wasteKg, 1);
     assert.equal(summary.co2eKg, 2.5);
     assert.equal(summary.orderCount, 1);
   });
@@ -33,7 +35,7 @@ describe("impact helpers", () => {
     assert.equal(lineItemSavingsBdt({ quantity: 3, price: 20, originalPrice: 0 }), 0);
   });
 
-  it("computes catalog pulse from listed stock", () => {
+  it("computes catalog pulse from listed stock as potential only", () => {
     const summary = computeCatalogImpact([
       {
         remainingStock: 4,
@@ -49,10 +51,11 @@ describe("impact helpers", () => {
     assert.equal(summary.co2eKg, 5);
   });
 
-  it("applies FAO 2.5 kg CO₂e per kg food waste", () => {
-    assert.equal(FAO_FOOD_WASTE_CO2E_PER_KG, 2.5);
+  it("applies illustrative 2.5 kg CO₂e per kg food waste", () => {
+    assert.equal(FOOD_WASTE_CO2E_PER_KG, 2.5);
     assert.equal(co2eFromFoodWasteKg(1), 2.5);
     assert.equal(co2eFromFoodWasteKg(2), 5);
+    assert.match(IMPACT_ESTIMATE_CITATION, /Not independently verified/i);
   });
 
   it("uses kg stock directly for food product estimates", () => {
@@ -64,5 +67,13 @@ describe("impact helpers", () => {
     assert.equal(impact.wasteKg, 2);
     assert.equal(impact.co2eKg, 5);
     assert.equal(impact.isFood, true);
+  });
+
+  it("does not invent waste mass for non-food categories", () => {
+    assert.equal(wasteKgForQuantity(3, "Electronics", "piece"), 0);
+    assert.equal(
+      estimateProductImpact({ quantity: 2, category: "Smartphones", stockUnit: "piece" }).co2eKg,
+      0,
+    );
   });
 });

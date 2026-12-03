@@ -9,39 +9,40 @@ export type ImpactOrderItem = {
 export type ImpactSummary = {
   itemsRescued: number;
   moneySaved: number;
+  /** Estimated food waste diverted (kg). Non-food categories are excluded. */
   wasteKg: number;
-  /** FAO food-waste CO₂e (kg), only from food categories. */
+  /** Estimated food-waste CO₂e (kg). Derived only from food wasteKg. */
   co2eKg: number;
   orderCount: number;
 };
 
 /**
- * FAO-aligned benchmark used for verified food-waste climate impact:
- * 1 kg of food waste avoided ≈ 2.5 kg CO₂e.
+ * Approximate CO₂e intensity used for *illustrative* food-waste estimates.
+ * This is not an official FAO certification of Clear Cart, and Clear Cart does
+ * not claim independent scientific verification of these numbers.
  */
-export const FAO_FOOD_WASTE_CO2E_PER_KG = 2.5;
+export const FOOD_WASTE_CO2E_PER_KG = 2.5;
 
-export const FAO_CO2_CITATION =
-  "FAO benchmark: 1 kg of food waste avoided ≈ 2.5 kg CO₂e";
+/** @deprecated Use FOOD_WASTE_CO2E_PER_KG — kept for older imports/tests. */
+export const FAO_FOOD_WASTE_CO2E_PER_KG = FOOD_WASTE_CO2E_PER_KG;
 
-const CATEGORY_WEIGHT_KG: Record<string, number> = {
-  "Groceries & Food": 0.5,
-  "Beauty & Personal Care": 0.2,
-  "Fashion & Clothing": 0.35,
-  Shoes: 0.4,
-  Electronics: 0.3,
-  Smartphones: 0.25,
-  "Laptops & Computers": 1.2,
-  Accessories: 0.15,
-  "Home & Living": 0.45,
-  "Kitchen & Appliances": 0.8,
-  Gaming: 0.3,
-  "Sports & Fitness": 0.4,
-  "Books & Stationery": 0.25,
-  Furniture: 2.5,
-  "Baby & Kids": 0.35,
-  "Travel & Lifestyle": 0.3,
-};
+/**
+ * Approximate mass assumed for one grocery "piece" when stock is not sold by kg.
+ * Documented as an estimate — not measured product weight.
+ */
+export const ESTIMATED_FOOD_PIECE_KG = 0.5;
+
+export const IMPACT_ESTIMATE_CITATION =
+  `Illustrative estimate: ~${FOOD_WASTE_CO2E_PER_KG} kg CO₂e per kg estimated food waste. Not independently verified.`;
+
+/** @deprecated Prefer IMPACT_ESTIMATE_CITATION — does not claim FAO verification. */
+export const FAO_CO2_CITATION = IMPACT_ESTIMATE_CITATION;
+
+export const IMPACT_METHODOLOGY_SHORT =
+  "Environmental figures are estimates for Groceries & Food only. "
+  + `Kg-sold items use listed weight; piece items assume ~${ESTIMATED_FOOD_PIECE_KG} kg each. `
+  + `CO₂e ≈ food waste kg × ${FOOD_WASTE_CO2E_PER_KG}. `
+  + "These are not measured emissions and are not certified by FAO or any auditor.";
 
 const FOOD_WASTE_CATEGORIES = new Set([
   "Groceries & Food",
@@ -52,26 +53,33 @@ export function isFoodWasteCategory(category?: string | null): boolean {
   return FOOD_WASTE_CATEGORIES.has(category);
 }
 
-export function weightForCategory(category?: string | null): number {
-  if (!category) return 0.35;
-  return CATEGORY_WEIGHT_KG[category] ?? 0.35;
-}
-
-/** Estimated kg diverted for one line item / listing unit. */
+/**
+ * Estimated mass for food lines only.
+ * - stockUnit "kg": quantity is treated as kilograms.
+ * - otherwise: quantity × ESTIMATED_FOOD_PIECE_KG.
+ * Non-food categories return 0 (no invented electronics/fashion waste mass).
+ */
 export function wasteKgForQuantity(
   quantity: number,
   category?: string | null,
   stockUnit?: "piece" | "kg" | null,
 ): number {
+  if (!isFoodWasteCategory(category)) return 0;
   const qty = Math.max(0, Number(quantity) || 0);
   if (qty <= 0) return 0;
   if (stockUnit === "kg") return qty;
-  return qty * weightForCategory(category);
+  return qty * ESTIMATED_FOOD_PIECE_KG;
+}
+
+/** @deprecated Non-food category weights were removed as undocumented inventions. */
+export function weightForCategory(category?: string | null): number {
+  if (!isFoodWasteCategory(category)) return 0;
+  return ESTIMATED_FOOD_PIECE_KG;
 }
 
 export function co2eFromFoodWasteKg(wasteKg: number): number {
   const kg = Math.max(0, Number(wasteKg) || 0);
-  return Math.round(kg * FAO_FOOD_WASTE_CO2E_PER_KG * 10) / 10;
+  return Math.round(kg * FOOD_WASTE_CO2E_PER_KG * 10) / 10;
 }
 
 export function estimateProductImpact(input: {
@@ -80,8 +88,8 @@ export function estimateProductImpact(input: {
   stockUnit?: "piece" | "kg" | null;
 }): { wasteKg: number; co2eKg: number; isFood: boolean } {
   const quantity = Math.max(0, Number(input.quantity) || 0);
-  const wasteKg = wasteKgForQuantity(quantity, input.category, input.stockUnit);
   const isFood = isFoodWasteCategory(input.category);
+  const wasteKg = wasteKgForQuantity(quantity, input.category, input.stockUnit);
   return {
     wasteKg: Math.round(wasteKg * 10) / 10,
     co2eKg: isFood ? co2eFromFoodWasteKg(wasteKg) : 0,
@@ -135,29 +143,24 @@ export function computeOrderImpact(
 ): ImpactSummary {
   let itemsRescued = 0;
   let moneySaved = 0;
-  let wasteKg = 0;
   let foodWasteKg = 0;
 
   for (const item of items) {
     const quantity = Math.max(0, Number(item.quantity) || 0);
     const paid = Math.max(0, Number(item.price) || 0);
-    const lineWaste = wasteKgForQuantity(quantity, item.category, item.stockUnit);
     itemsRescued += quantity;
     moneySaved += lineItemSavingsBdt({
       quantity,
       price: paid,
       originalPrice: item.originalPrice,
     });
-    wasteKg += lineWaste;
-    if (isFoodWasteCategory(item.category)) {
-      foodWasteKg += lineWaste;
-    }
+    foodWasteKg += wasteKgForQuantity(quantity, item.category, item.stockUnit);
   }
 
   return {
     itemsRescued,
     moneySaved: Math.round(moneySaved),
-    wasteKg: Math.round(wasteKg * 10) / 10,
+    wasteKg: Math.round(foodWasteKg * 10) / 10,
     co2eKg: co2eFromFoodWasteKg(foodWasteKg),
     orderCount,
   };
@@ -220,11 +223,13 @@ export type CatalogImpactInput = {
   stockUnit?: "piece" | "kg" | null;
 };
 
-/** Marketplace pulse from currently listed catalog. */
+/**
+ * Potential catalog pulse from listed stock (not achieved impact).
+ * Do not present these totals as completed rescues on customer-facing surfaces.
+ */
 export function computeCatalogImpact(products: readonly CatalogImpactInput[]): ImpactSummary {
   let itemsRescued = 0;
   let moneySaved = 0;
-  let wasteKg = 0;
   let foodWasteKg = 0;
 
   for (const product of products) {
@@ -235,18 +240,14 @@ export function computeCatalogImpact(products: readonly CatalogImpactInput[]): I
     itemsRescued += stock;
     moneySaved += Math.max(0, original - current) * stock;
     if (product.expiryDate) {
-      const lineWaste = wasteKgForQuantity(stock, product.category, product.stockUnit);
-      wasteKg += lineWaste;
-      if (isFoodWasteCategory(product.category)) {
-        foodWasteKg += lineWaste;
-      }
+      foodWasteKg += wasteKgForQuantity(stock, product.category, product.stockUnit);
     }
   }
 
   return {
     itemsRescued,
     moneySaved: Math.round(moneySaved),
-    wasteKg: Math.round(wasteKg * 10) / 10,
+    wasteKg: Math.round(foodWasteKg * 10) / 10,
     co2eKg: co2eFromFoodWasteKg(foodWasteKg),
     orderCount: 0,
   };
