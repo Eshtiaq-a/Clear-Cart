@@ -717,8 +717,176 @@ input:focus-visible {
   grid-column: 1 / -1;
 }
 .seller-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: center;
+}
+.seller-ai-actions .field-hint {
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+.seller-ai-status {
+  font-weight: 600;
+}
+.listing-quality-panel,
+.listing-preview-panel {
+  grid-column: 1 / -1;
+  background: linear-gradient(180deg, #f4faf7 0%, var(--cloud) 100%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   display: grid;
-  gap: 6px;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.listing-quality-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+.listing-quality-head strong,
+.listing-preview-panel strong {
+  color: var(--forest);
+  font-size: 13px;
+}
+.listing-quality-badge {
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  text-transform: uppercase;
+}
+.listing-quality-badge.is-ready {
+  background: var(--mint);
+  color: var(--forest);
+}
+.listing-quality-badge.is-blocked {
+  background: #fff1eb;
+  color: #8a4b32;
+}
+.listing-quality-panel > p,
+.listing-preview-panel > p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+.listing-quality-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.listing-quality-item {
+  align-items: flex-start;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding: 10px 12px;
+}
+.listing-quality-item b {
+  color: var(--foreground);
+  display: inline;
+  font-size: 12px;
+  margin-right: 8px;
+}
+.listing-quality-item small {
+  color: var(--muted);
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.listing-quality-severity {
+  background: var(--sand);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  text-transform: uppercase;
+}
+.listing-quality-item.is-ok .listing-quality-mark {
+  background: var(--mint);
+  color: var(--forest);
+}
+.listing-quality-item.is-gap .listing-quality-mark {
+  background: #fff1eb;
+  color: #8a4b32;
+}
+.listing-quality-mark {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 800;
+  height: 24px;
+  justify-content: center;
+  width: 24px;
+}
+.listing-preview-card {
+  align-items: start;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.listing-preview-card img,
+.listing-preview-placeholder {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  height: 96px;
+  object-fit: cover;
+  width: 96px;
+}
+.listing-preview-placeholder {
+  align-items: center;
+  background: var(--sand);
+  color: var(--muted);
+  display: flex;
+  font-size: 11px;
+  justify-content: center;
+  text-align: center;
+}
+.listing-preview-card h3 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+.listing-preview-meta {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.listing-preview-price {
+  color: var(--forest);
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+.listing-preview-price span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 6px;
+  text-decoration: line-through;
+}
+.seller-submit-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+.seller-submit-hint {
+  grid-column: 1 / -1;
+  margin-top: -8px;
 }
 .seller-ai-panel,
 .price-fairness-panel {
@@ -934,7 +1102,15 @@ input:focus-visible {
   .seller-form .seller-ai-actions,
   .seller-form .seller-ai-panel,
   .seller-form .price-fairness-panel,
+  .seller-form .listing-quality-panel,
+  .seller-form .listing-preview-panel,
+  .seller-form .seller-submit-row,
   .seller-submit { grid-column: auto; }
+  .listing-preview-card { grid-template-columns: 72px minmax(0, 1fr); }
+  .listing-preview-card img,
+  .listing-preview-placeholder { height: 72px; width: 72px; }
+  .seller-submit-row { width: 100%; }
+  .seller-submit-row .button { flex: 1 1 auto; justify-content: center; }
   .seller-product-row { grid-template-columns: 72px 1fr; }
   .seller-product-pricing { text-align: left; }
   .seller-product-stock { border-left: 0; padding-left: 0; text-align: left; }

@@ -9,7 +9,9 @@ import { SmartRescueEngine } from "@/components/smart-rescue-engine";
 import { marketplaceCategories } from "@/data/categories";
 import type { ListingAssistResult } from "@/lib/ai/listing-assist";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
+import type { ProductRecognitionResult } from "@/lib/ai/product-recognition";
 import { getCategoryExpiryPolicy } from "@/lib/expiry-transparency";
+import { assessListingQuality } from "@/lib/listing-quality";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import {
   isAllowedProductImage,
@@ -63,8 +65,12 @@ export function SellerWorkspace({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isAssisting, setIsAssisting] = useState(false);
+  const [isRecognizing, setIsRecognizing] = useState(false);
   const [listingAssist, setListingAssist] = useState<ListingAssistResult | null>(null);
+  const [recognition, setRecognition] = useState<ProductRecognitionResult | null>(null);
   const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+  const [showListingPreview, setShowListingPreview] = useState(false);
   const [analyticsProduct, setAnalyticsProduct] = useState<{ id: string; name: string } | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
@@ -111,6 +117,33 @@ export function SellerWorkspace({
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load seller products");
     }
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/ai/status");
+        const body = await response.json().catch(() => null);
+        if (!cancelled) {
+          setGeminiConfigured(Boolean(body?.geminiConfigured));
+        }
+      } catch {
+        if (!cancelled) setGeminiConfigured(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const listingQuality = useMemo(
+    () =>
+      assessListingQuality({
+        ...form,
+        hasLocalImageFile: Boolean(imageFile),
+      }),
+    [form, imageFile],
+  );
 
   function beginExpiryEdit(product: SellerProduct) {
     setEditingExpiryId(product.id);
@@ -183,6 +216,7 @@ export function SellerWorkspace({
   }
 
   function updateField(field: keyof typeof form, value: string) {
+    setShowListingPreview(false);
     setForm((current) => ({ ...current, [field]: value }));
   }
 
@@ -220,9 +254,10 @@ export function SellerWorkspace({
         category: assist.suggested_category || current.category,
         demand_level: assist.demand_level,
       }));
+      setShowListingPreview(true);
       setSuccess(
         assist.source === "gemini"
-          ? "AI listing draft filled with Gemini."
+          ? "AI listing draft filled with Gemini. Review and edit before publishing."
           : (assist.fallbackReason
             || "AI listing draft filled with local engine (Gemini not active)."),
       );
@@ -231,6 +266,60 @@ export function SellerWorkspace({
       setError(caughtError instanceof Error ? caughtError.message : "Unable to generate listing help");
     } finally {
       setIsAssisting(false);
+    }
+  }
+
+  async function analyzeProductImage() {
+    setError("");
+    if (!imageFile && !form.name.trim()) {
+      setError("Add a product photo or product name before running image/category assistance.");
+      return;
+    }
+    setIsRecognizing(true);
+    try {
+      let image_base64 = "";
+      let image_mime_type = "";
+      if (imageFile) {
+        const buffer = await imageFile.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (let index = 0; index < bytes.length; index += 1) {
+          binary += String.fromCharCode(bytes[index]!);
+        }
+        image_base64 = btoa(binary);
+        image_mime_type = imageFile.type || "image/jpeg";
+      }
+      const response = await fetch("/api/ai/product-recognition", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          category: form.category.trim(),
+          image_base64: image_base64 || undefined,
+          image_mime_type: image_mime_type || undefined,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error || "Unable to analyze product image");
+      }
+      const result = body as ProductRecognitionResult;
+      setRecognition(result);
+      setForm((current) => ({
+        ...current,
+        name: current.name.trim() || result.suggested_name || current.name,
+        category: result.suggested_category || current.category,
+      }));
+      setSuccess(
+        result.source === "gemini"
+          ? "Image/category suggestions ready — review before publishing."
+          : (result.fallbackReason || "Category suggested from text rules."),
+      );
+    } catch (caughtError) {
+      console.error("Product recognition error:", caughtError);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to analyze product image");
+    } finally {
+      setIsRecognizing(false);
     }
   }
 
@@ -308,6 +397,7 @@ export function SellerWorkspace({
   }
 
   function onImageFileChange(file: File | null) {
+    setShowListingPreview(false);
     if (!file) {
       clearImageSelection();
       return;
@@ -367,6 +457,25 @@ export function SellerWorkspace({
     setSuccess("");
     setIsSubmitting(true);
     try {
+      if (!listingQuality.readyToPublish) {
+        setShowListingPreview(true);
+        const firstGap = listingQuality.items.find((item) => item.severity === "required" && !item.ok);
+        throw new Error(firstGap?.detail || listingQuality.summary);
+      }
+      if (!showListingPreview) {
+        setShowListingPreview(true);
+        setIsSubmitting(false);
+        setSuccess("Listing preview ready — review the checklist and preview, then click Publish listing to confirm.");
+        return;
+      }
+      const confirmed = window.confirm(
+        "Publish this listing to the live marketplace?\n\nYou reviewed the AI-assisted draft (if any) and expiry details. Suggested prices are not applied automatically.",
+      );
+      if (!confirmed) {
+        setIsSubmitting(false);
+        return;
+      }
+
       const originalPrice = Number(form.original_price);
       const discountedPrice = Number(form.discounted_price);
       const stockValue = Number(form.stock);
@@ -458,7 +567,9 @@ export function SellerWorkspace({
       });
       clearImageSelection();
       setListingAssist(null);
+      setRecognition(null);
       setFairness(null);
+      setShowListingPreview(false);
       setSuccess("Product added successfully.");
       await loadProducts();
       router.refresh();
@@ -531,12 +642,20 @@ export function SellerWorkspace({
 
           <SellerAnalyticsPanel />
 
-          <h2 className="seller-form-heading">Add a product</h2>
-          <aside className="seller-guide" aria-label="Pricing guide">
-            <strong>AI on this form</strong>
+          <h2 className="seller-form-heading" id="ai-listing-workflow">AI-assisted product listing</h2>
+          <aside className="seller-guide" aria-label="AI listing guide">
+            <strong>Unified seller workflow</strong>
             <p>
-              Use <em>Generate with AI</em> to draft the listing description, category, and demand signal.
-              Price fairness checks your discount against the expiry-aware AI pricing curve.
+              Upload a photo, enter basics, then use the existing AI description and pricing tools.
+              Add Expiry Transparency fields, review the checklist, preview, and publish through the same create API.
+            </p>
+            <p className="seller-ai-status">
+              Gemini status:{" "}
+              {geminiConfigured == null
+                ? "Checking…"
+                : geminiConfigured
+                  ? "Connected on this server (falls back to local rules if busy)."
+                  : "Not configured — local rule engine still drafts listings."}
             </p>
             <strong>What is price floor?</strong>
             <p>
@@ -553,17 +672,25 @@ export function SellerWorkspace({
                 onClick={generateListingWithAi}
                 disabled={isAssisting || isSubmitting}
               >
-                {isAssisting ? "Generating with AI..." : "Generate with AI"}
+                {isAssisting ? "Generating description…" : "Generate description with AI"}
+              </button>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => void analyzeProductImage()}
+                disabled={isRecognizing || isSubmitting}
+              >
+                {isRecognizing ? "Analyzing image…" : "Analyze image / suggest category"}
               </button>
               <small className="field-hint">
-                Fills description, category, and demand from the product name and expiry details.
+                Description generation and pricing already exist — these buttons reuse them. Image analysis never invents expiry dates.
               </small>
             </div>
             <label>Description<textarea value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Short product description" /></label>
             {listingAssist && (
               <div className="seller-ai-panel" aria-live="polite">
                 <strong>
-                  AI listing check
+                  AI description assist
                   <span className="seller-ai-source">
                     {listingAssist.source === "gemini" ? "Gemini" : "Local AI engine"}
                   </span>
@@ -578,11 +705,40 @@ export function SellerWorkspace({
                       .map((flag) => <li key={flag}>{flag}</li>)}
                   </ul>
                 ) : (
-                  <p>Listing looks solid — ready to publish.</p>
+                  <p>Draft ready — edit any field before publishing.</p>
                 )}
                 <ul className="seller-ai-tips">
                   {listingAssist.listing_tips.map((tip) => <li key={tip}>{tip}</li>)}
                 </ul>
+              </div>
+            )}
+            {recognition && (
+              <div className="seller-ai-panel" aria-live="polite">
+                <strong>
+                  Image / category assistance
+                  <span className="seller-ai-source">
+                    {recognition.source === "gemini" ? "Gemini vision" : "Rules fallback"}
+                  </span>
+                </strong>
+                {recognition.fallbackReason && (
+                  <p className="seller-ai-fallback">{recognition.fallbackReason}</p>
+                )}
+                <p>Suggested category: <b>{recognition.suggested_category}</b> (override anytime).</p>
+                {recognition.visible_characteristics.length > 0 && (
+                  <ul>
+                    {recognition.visible_characteristics.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+                {recognition.packaging_notes.length > 0 && (
+                  <ul className="seller-ai-tips">
+                    {recognition.packaging_notes.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+                {recognition.image_quality_warnings.length > 0 && (
+                  <ul>
+                    {recognition.image_quality_warnings.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
               </div>
             )}
             <label>
@@ -727,9 +883,87 @@ export function SellerWorkspace({
                 If you skip both, a default marketplace image is used.
               </small>
             </div>
-            <button className="button button-primary seller-submit" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Adding..." : "Add product"}
-            </button>
+
+            <section className="listing-quality-panel" aria-labelledby="listing-quality-heading">
+              <div className="listing-quality-head">
+                <strong id="listing-quality-heading">Listing completion checklist</strong>
+                <span className={`listing-quality-badge ${listingQuality.readyToPublish ? "is-ready" : "is-blocked"}`}>
+                  {listingQuality.readyToPublish ? "Required fields complete" : "Required fields missing"}
+                </span>
+              </div>
+              <p>{listingQuality.summary}</p>
+              <ul className="listing-quality-list">
+                {listingQuality.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className={`listing-quality-item ${item.ok ? "is-ok" : "is-gap"} severity-${item.severity}`}
+                  >
+                    <span className="listing-quality-mark" aria-hidden="true">{item.ok ? "✓" : "!"}</span>
+                    <span>
+                      <b>{item.label}</b>
+                      <span className="listing-quality-severity">{item.severity}</span>
+                      <small>{item.detail}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {showListingPreview && (
+              <section className="listing-preview-panel" aria-labelledby="listing-preview-heading">
+                <strong id="listing-preview-heading">Listing preview</strong>
+                <p>Review this draft before publishing. AI content stays editable above.</p>
+                <div className="listing-preview-card">
+                  {imagePreview || form.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={imagePreview || form.image_url} alt="" />
+                  ) : (
+                    <div className="listing-preview-placeholder" aria-hidden="true">No image yet</div>
+                  )}
+                  <div>
+                    <h3>{form.name.trim() || "Untitled product"}</h3>
+                    <p className="listing-preview-meta">
+                      {form.category.trim() || "No category"} · {form.date_type === "use_by" ? "Use by" : "Best before"}{" "}
+                      {form.expiry_date || "not set"}
+                    </p>
+                    <p>{form.description.trim() || "No description yet."}</p>
+                    <p className="listing-preview-price">
+                      {form.discounted_price
+                        ? `৳${form.discounted_price}`
+                        : "Selling price not set"}
+                      {form.original_price ? (
+                        <span> was ৳{form.original_price}</span>
+                      ) : null}
+                    </p>
+                    <p className="listing-preview-meta">
+                      Stock: {form.stock || "—"} {form.stock_unit}
+                      {form.product_condition ? ` · Condition: ${form.product_condition.replaceAll("_", " ")}` : ""}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            <div className="seller-submit-row">
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => setShowListingPreview(true)}
+                disabled={isSubmitting}
+              >
+                Preview listing
+              </button>
+              <button className="button button-primary seller-submit" type="submit" disabled={isSubmitting}>
+                {isSubmitting
+                  ? "Publishing…"
+                  : showListingPreview
+                    ? "Publish listing"
+                    : "Review & publish"}
+              </button>
+            </div>
+            <small className="field-hint seller-submit-hint">
+              Manual listing still works — fill fields yourself or mix AI drafts. Publication always requires your confirmation.
+            </small>
           </form>
 
           <div className="seller-products">
