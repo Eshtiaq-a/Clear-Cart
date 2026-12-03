@@ -1,8 +1,8 @@
-# LastCall architecture and design system
+# Clear Cart architecture and design system
 
 ## 1. Information architecture
 
-LastCall has two product surfaces that share identity, catalog, orders, and impact data:
+Clear Cart has two product surfaces that share identity, catalog, orders, and impact data:
 
 - **Marketplace:** Discover, search, filter, inspect, save, and purchase clearance products.
 - **Seller workspace:** Onboard, publish inventory, manage expiry-led pricing, fulfill orders, and measure impact.
@@ -34,7 +34,7 @@ The hackathon demo should implement `/`, `/search`, `/product/[id]`, `/cart`, an
 
 ## 3. Navigation structure
 
-The global header contains the LastCall mark, search, category access, language/currency control, wishlist, cart, and account entry. Desktop uses a compact two-row header; mobile collapses search and utility actions into a bottom sheet/drawer pattern.
+The global header contains the Clear Cart mark, search, category access, language/currency control, wishlist, cart, and account entry. Desktop uses a compact two-row header; mobile collapses search and utility actions into a bottom sheet/drawer pattern.
 
 Seller navigation is a contextual sidebar: Overview, Inventory, Orders, Pricing rules, and Impact. It should never compete with the customer marketplace navigation.
 

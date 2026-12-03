@@ -74,7 +74,7 @@ export default function SignupPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <p className="eyebrow">Join LastCall</p>
+        <p className="eyebrow">Join Clear Cart</p>
         <h1>Create your account</h1>
         <p className="auth-description">Save more good products from going to waste.</p>
         <form className="auth-form" onSubmit={handleSubmit}>

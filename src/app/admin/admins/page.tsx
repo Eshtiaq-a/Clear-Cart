@@ -111,7 +111,7 @@ export default function AdminTeamPage() {
       {isSuperAdmin && (
         <form className="admin-panel admin-add-admin" onSubmit={onAdd}>
           <h2>Add admin</h2>
-          <p className="admin-muted">The person must already have a Clear Cut account.</p>
+          <p className="admin-muted">The person must already have a Clear Cart account.</p>
           <div className="admin-toolbar">
             <input
               type="email"

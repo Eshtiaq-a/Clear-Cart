@@ -5,7 +5,7 @@ import { MarketplaceShell } from "@/components/page-shell";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Your orders | LastCall",
+  title: "Your orders | Clear Cart",
   robots: { index: false, follow: false },
 };
 
@@ -46,7 +46,7 @@ export default async function OrdersPage() {
         <div className="page-intro">
           <p className="eyebrow">Account</p>
           <h1>Your orders</h1>
-          <p>Everything you have ordered from LastCall.</p>
+          <p>Everything you have ordered from Clear Cart.</p>
         </div>
         {error ? (
           <div className="empty-state" role="alert"><strong>Unable to load orders</strong><span>Please try again.</span></div>

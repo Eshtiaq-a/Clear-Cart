@@ -5,7 +5,7 @@ import { SellerApplicationGate } from "@/components/seller-application-gate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Seller workspace | LastCall",
+  title: "Seller workspace | Clear Cart",
   robots: { index: false, follow: false },
 };
 

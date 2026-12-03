@@ -39,7 +39,7 @@ export function AdminShell({
     <div className="admin-layout">
       <aside className="admin-sidebar" aria-label="Admin navigation">
         <div className="admin-brand">
-          <Link href="/">Clear Cut</Link>
+          <Link href="/">Clear Cart</Link>
           <span className={`admin-role-badge ${isSuperAdmin ? "is-super" : ""}`}>{roleLabel}</span>
         </div>
         <nav>

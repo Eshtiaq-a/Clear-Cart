@@ -195,7 +195,7 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" href="/">Clear <span>Cut</span><i>.</i></Link>
+        <Link className="brand" href="/">Clear <span>Cart</span><i>.</i></Link>
         <nav className="desktop-nav" aria-label="Primary navigation">
           <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
           <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Categories</Link>
@@ -282,7 +282,7 @@ export function TrustBar() {
   ];
 
   return (
-    <section className="trust-bar container" aria-label="Why shop with Clear Cut">
+    <section className="trust-bar container" aria-label="Why shop with Clear Cart">
       {items.map(([symbol, title, description]) => (
         <div className="trust-item" key={title}>
           <span className="trust-icon">{symbol}</span>
@@ -311,7 +311,7 @@ export function SellerCta() {
   return (
     <section className="seller-cta container">
       <div className="seller-cta-copy"><Badge tone="mint"><Icon name="spark" size={14} /> For thoughtful businesses</Badge><h2>Turn surplus into<br /><em>something good.</em></h2><p>Join sellers who are recovering value, reaching new customers, and keeping quality products in use.</p><Link className="button button-primary" href="/seller">Start selling with us <Icon name="arrow" size={17} /></Link></div>
-      <div className="seller-cta-art"><div className="seller-circle circle-one" /><div className="seller-circle circle-two" /><div className="seller-card"><span>SELLER SCORE</span><strong>4.9</strong><small>Trusted by the Clear Cut community</small></div></div>
+      <div className="seller-cta-art"><div className="seller-circle circle-one" /><div className="seller-circle circle-two" /><div className="seller-card"><span>SELLER SCORE</span><strong>4.9</strong><small>Trusted by the Clear Cart community</small></div></div>
     </section>
   );
 }
@@ -319,9 +319,9 @@ export function SellerCta() {
 export function SiteFooter() {
   return (
     <footer className="site-footer container">
-      <div className="footer-brand"><Link className="brand" href="/">Clear <span>Cut</span><i>.</i></Link><p>Good products, better endings.</p></div>
-      <div className="footer-links"><div><strong>Explore</strong><Link href="/search">All products</Link><Link href="/search?sort=discount">Best discounts</Link><Link href="/account/impact">Our impact</Link></div><div><strong>For sellers</strong><Link href="/seller">Sell with Clear Cut</Link><Link href="/seller">Seller guidelines</Link><Link href="/seller">Seller help</Link></div><div><strong>Help</strong><Link href="/account">Your account</Link><Link href="/account/orders">Orders & returns</Link><Link href="/account/settings">Contact us</Link></div></div>
-      <div className="footer-bottom"><span>© 2026 Clear Cut · A fictional demo marketplace</span><span>English · BDT ৳</span></div>
+      <div className="footer-brand"><Link className="brand" href="/">Clear <span>Cart</span><i>.</i></Link><p>Good products, better endings.</p></div>
+      <div className="footer-links"><div><strong>Explore</strong><Link href="/search">All products</Link><Link href="/search?sort=discount">Best discounts</Link><Link href="/account/impact">Our impact</Link></div><div><strong>For sellers</strong><Link href="/seller">Sell with Clear Cart</Link><Link href="/seller">Seller guidelines</Link><Link href="/seller">Seller help</Link></div><div><strong>Help</strong><Link href="/account">Your account</Link><Link href="/account/orders">Orders & returns</Link><Link href="/account/settings">Contact us</Link></div></div>
+      <div className="footer-bottom"><span>© 2026 Clear Cart · A fictional demo marketplace</span><span>English · BDT ৳</span></div>
     </footer>
   );
 }

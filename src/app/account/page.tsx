@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Account | LastCall",
+  title: "Account | Clear Cart",
   robots: { index: false, follow: false },
 };
 
@@ -27,7 +27,7 @@ export default async function AccountPage() {
 
   const name = profile?.full_name?.trim()
     || user.user_metadata?.full_name
-    || "LastCall user";
+    || "Clear Cart user";
   const accountStatus = ("account_status" in (profile || {})
     ? (profile as { account_status?: string }).account_status
     : "active") || "active";

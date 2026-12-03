@@ -48,7 +48,7 @@ export default function LoginPage() {
     <main className="auth-page">
       <section className="auth-card">
         <p className="eyebrow">Welcome back</p>
-        <h1>Log in to LastCall</h1>
+        <h1>Log in to Clear Cart</h1>
         <p className="auth-description">Pick up where you left off.</p>
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
@@ -77,7 +77,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="auth-switch">
-          New to LastCall? <Link href="/signup">Create an account</Link>
+          New to Clear Cart? <Link href="/signup">Create an account</Link>
         </p>
       </section>
     </main>

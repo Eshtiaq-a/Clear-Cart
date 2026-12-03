@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { requireAdmin } from "@/lib/authz";
 
 export const metadata: Metadata = {
-  title: "Admin | Clear Cut",
+  title: "Admin | Clear Cart",
   robots: { index: false, follow: false },
 };
 
