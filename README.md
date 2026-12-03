@@ -115,8 +115,8 @@ Checkout is **Cash on Delivery (COD)** for a Dhaka-first experience.
 ## Getting started
 
 ```bash
-git clone https://github.com/Eshtiaq-a/Clear-Cut-.git
-cd Clear-Cut-
+git clone https://github.com/Eshtiaq-a/Clear-Cart.git
+cd Clear-Cart
 npm install
 cp .env.example .env.local
 npm run dev
