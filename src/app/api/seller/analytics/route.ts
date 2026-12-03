@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
+import { isOrderRlsRecursionError } from "@/lib/order-rls";
 import {
   buildSellerAnalytics,
   emptySellerAnalytics,
@@ -7,6 +8,7 @@ import {
   type SellerAnalyticsResult,
   type SellerSaleLine,
 } from "@/lib/seller-analytics";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 
 type RpcPayload = Omit<SellerAnalyticsResult, "source" | "hint">;
 
@@ -95,7 +97,17 @@ export async function GET(request: NextRequest) {
       ]),
     );
 
-    const { data: lines, error: linesError } = await supabase
+    let lines = null as Array<{
+      id: string;
+      order_id: string | null;
+      product_id: string | null;
+      quantity: number | null;
+      price: number | null;
+      orders?: { created_at?: string; status?: string } | Array<{ created_at?: string; status?: string }> | null;
+    }> | null;
+    let linesError = null as { message?: string; code?: string } | null;
+
+    const sessionLines = await supabase
       .from("order_items")
       .select(`
         id,
@@ -109,13 +121,39 @@ export async function GET(request: NextRequest) {
         )
       `)
       .in("product_id", productIds);
+    lines = sessionLines.data as typeof lines;
+    linesError = sessionLines.error;
+
+    if (linesError && isOrderRlsRecursionError(linesError)) {
+      try {
+        const service = createSupabaseServiceClient();
+        const privileged = await service
+          .from("order_items")
+          .select(`
+            id,
+            order_id,
+            product_id,
+            quantity,
+            price,
+            orders (
+              created_at,
+              status
+            )
+          `)
+          .in("product_id", productIds);
+        lines = privileged.data as typeof lines;
+        linesError = privileged.error;
+      } catch (serviceError) {
+        console.error("Seller analytics service-role fallback unavailable:", serviceError);
+      }
+    }
 
     if (linesError) {
       console.error("Seller analytics order_items error:", linesError);
       return NextResponse.json(
         emptySellerAnalytics(
           rangeDays,
-          "Run migrations/006_seller_analytics.sql in Supabase so sellers can read their sales.",
+          "Run migrations/012_fix_order_rls_recursion.sql in Supabase so order reads stop recursing.",
         ),
       );
     }

@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
+import { loadBuyerOrderById, type BuyerOrder } from "@/lib/buyer-orders";
 import {
   computeOrderImpact,
   IMPACT_ESTIMATE_CITATION,
@@ -23,85 +24,17 @@ export default async function OrderConfirmationPage({
 
   if (authError || !user) redirect("/login");
 
-  const { data: order, error } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      total,
-      status,
-      created_at,
-      order_items (
-        id,
-        quantity,
-        price,
-        original_price,
-        products (
-          name,
-          image_url,
-          category,
-          original_price,
-          stock_unit
-        )
-      )
-    `)
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    // Fallback when original_price / stock_unit columns are missing.
-    const fallback = await supabase
-      .from("orders")
-      .select(`
-        id,
-        total,
-        status,
-        created_at,
-        order_items (
-          id,
-          quantity,
-          price,
-          products (
-            name,
-            image_url,
-            category,
-            original_price
-          )
-        )
-      `)
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (fallback.error) throw fallback.error;
-    if (!fallback.data) notFound();
-    return renderOrder(fallback.data);
+  const { order, error, notFound: missing } = await loadBuyerOrderById(supabase, user.id, id);
+  if (missing) notFound();
+  if (error || !order) {
+    console.error("Order confirmation load error:", error);
+    throw new Error(error || "Unable to load order");
   }
-  if (!order) notFound();
+
   return renderOrder(order);
 }
 
-function renderOrder(order: {
-  id: string;
-  total: number | string;
-  status: string;
-  order_items?: Array<{
-    id: string;
-    quantity: number;
-    price: number;
-    original_price?: number | null;
-    products?: {
-      name?: string | null;
-      category?: string | null;
-      original_price?: number | null;
-      stock_unit?: string | null;
-    } | Array<{
-      name?: string | null;
-      category?: string | null;
-      original_price?: number | null;
-      stock_unit?: string | null;
-    }> | null;
-  }> | null;
-}) {
+function renderOrder(order: BuyerOrder) {
   const items = Array.isArray(order.order_items) ? order.order_items : [];
   const impact = computeOrderImpact(
     items.map((item) => {

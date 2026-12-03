@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireApprovedSeller } from "@/lib/authz";
+import { isOrderRlsRecursionError } from "@/lib/order-rls";
 import {
   buildSmartRescueReport,
   type RescueProductInput,
 } from "@/lib/smart-rescue";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 
 const SALES_WINDOW_DAYS = 30;
 
@@ -39,7 +41,14 @@ async function loadSalesUnitsByProduct(
   since.setUTCDate(since.getUTCDate() - (SALES_WINDOW_DAYS - 1));
   const sinceIso = since.toISOString();
 
-  const { data, error } = await supabase
+  let data = null as Array<{
+    product_id?: string | null;
+    quantity?: number | null;
+    orders?: { created_at?: string; status?: string } | Array<{ created_at?: string; status?: string }> | null;
+  }> | null;
+  let error = null as { message?: string; code?: string } | null;
+
+  const sessionSales = await supabase
     .from("order_items")
     .select(`
       product_id,
@@ -50,6 +59,29 @@ async function loadSalesUnitsByProduct(
       )
     `)
     .in("product_id", productIds);
+  data = sessionSales.data as typeof data;
+  error = sessionSales.error;
+
+  if (error && isOrderRlsRecursionError(error)) {
+    try {
+      const service = createSupabaseServiceClient();
+      const privileged = await service
+        .from("order_items")
+        .select(`
+          product_id,
+          quantity,
+          orders (
+            created_at,
+            status
+          )
+        `)
+        .in("product_id", productIds);
+      data = privileged.data as typeof data;
+      error = privileged.error;
+    } catch (serviceError) {
+      console.error("Smart rescue service-role sales fallback unavailable:", serviceError);
+    }
+  }
 
   if (error) {
     console.error("Smart rescue sales lookup error:", error);

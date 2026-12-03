@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
+import { loadBuyerOrders } from "@/lib/buyer-orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -16,29 +17,7 @@ export default async function OrdersPage() {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) redirect("/login");
 
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      total,
-      status,
-      created_at,
-      order_items (
-        id,
-        quantity,
-        price,
-        products (
-          name,
-          image_url
-        )
-      )
-    `)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Account orders fetch error:", error);
-  }
+  const { orders, error } = await loadBuyerOrders(supabase, user.id);
 
   return (
     <MarketplaceShell>
@@ -50,7 +29,7 @@ export default async function OrdersPage() {
         </div>
         {error ? (
           <div className="empty-state" role="alert"><strong>Unable to load orders</strong><span>Please try again.</span></div>
-        ) : !orders?.length ? (
+        ) : !orders.length ? (
           <div className="empty-state"><strong>No orders yet</strong><span>Browse fresh finds and place your first order.</span><Link className="button button-primary" href="/search">Browse products</Link></div>
         ) : (
           <div className="order-history">
