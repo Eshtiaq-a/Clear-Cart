@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "backfill:embeddings": "tsx --env-file=.env.local scripts/backfill-embeddings.ts",
-    "test": "node --test --experimental-strip-types src/lib/pricing.test.ts src/lib/expiry.test.ts src/lib/expiry-transparency.test.ts src/lib/seller-risk.test.ts src/lib/smart-rescue.test.ts src/lib/impact.test.ts src/lib/platform-impact.test.ts src/lib/stock-unit.test.ts src/lib/seller-analytics.test.ts src/lib/product-analytics.test.ts src/lib/seller-application.test.ts src/lib/admin-range.test.ts src/lib/admin-permissions.test.ts src/lib/ai/listing-assist.test.ts src/lib/ai/price-fairness.test.ts src/lib/ai/gemini.test.ts src/lib/ai/product-recognition.test.ts src/lib/listing-quality.test.ts src/lib/buyer-orders.test.ts src/lib/public-catalog.test.ts",
+    "test": "node --test --experimental-strip-types src/lib/pricing.test.ts src/lib/expiry.test.ts src/lib/expiry-transparency.test.ts src/lib/seller-risk.test.ts src/lib/smart-rescue.test.ts src/lib/impact.test.ts src/lib/platform-impact.test.ts src/lib/stock-unit.test.ts src/lib/seller-analytics.test.ts src/lib/product-analytics.test.ts src/lib/seller-application.test.ts src/lib/admin-range.test.ts src/lib/admin-permissions.test.ts src/lib/ai/listing-assist.test.ts src/lib/ai/price-fairness.test.ts src/lib/ai/gemini.test.ts src/lib/ai/product-recognition.test.ts src/lib/listing-quality.test.ts src/lib/buyer-orders.test.ts src/lib/personal-impact.test.ts src/lib/public-catalog.test.ts",
     "bootstrap:admin": "tsx --env-file=.env.local scripts/bootstrap-admin.ts"
   },
   "dependencies": {

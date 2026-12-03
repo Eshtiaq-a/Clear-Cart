@@ -45,6 +45,48 @@ const LIST_SELECT = `
   )
 `;
 
+/** Richer select for personal impact aggregation (includes price snapshots). */
+const IMPACT_LIST_SELECT = `
+  id,
+  total,
+  status,
+  created_at,
+  order_items (
+    id,
+    product_id,
+    quantity,
+    price,
+    original_price,
+    products (
+      name,
+      image_url,
+      category,
+      original_price,
+      stock_unit
+    )
+  )
+`;
+
+const IMPACT_LIST_SELECT_FALLBACK = `
+  id,
+  total,
+  status,
+  created_at,
+  order_items (
+    id,
+    product_id,
+    quantity,
+    price,
+    products (
+      name,
+      image_url,
+      category,
+      original_price,
+      stock_unit
+    )
+  )
+`;
+
 const DETAIL_SELECT = `
   id,
   total,
@@ -107,23 +149,37 @@ async function getOrder(client: SupabaseClient, userId: string, orderId: string,
  * Prefers the session client (RLS). If owner/seller policies recurse (42P17),
  * falls back to the service-role client while still filtering by userId.
  */
-export async function loadBuyerOrders(
+async function loadBuyerOrderList(
   sessionClient: SupabaseClient,
   userId: string,
+  select: string,
+  fallbackSelect?: string,
 ): Promise<{ orders: BuyerOrder[]; error: string | null }> {
-  const primary = await listOrders(sessionClient, userId, LIST_SELECT);
+  const primary = await listOrders(sessionClient, userId, select);
   if (!primary.error) {
     return { orders: (primary.data as unknown as BuyerOrder[]) ?? [], error: null };
   }
 
-  if (!isOrderRlsRecursionError(primary.error)) {
+  if (!isOrderRlsRecursionError(primary.error) && fallbackSelect) {
+    console.error("Buyer orders query error:", primary.error);
+    const columnFallback = await listOrders(sessionClient, userId, fallbackSelect);
+    if (!columnFallback.error) {
+      return { orders: (columnFallback.data as unknown as BuyerOrder[]) ?? [], error: null };
+    }
+    if (!isOrderRlsRecursionError(columnFallback.error)) {
+      return { orders: [], error: columnFallback.error.message || "Unable to load orders" };
+    }
+  } else if (!isOrderRlsRecursionError(primary.error)) {
     console.error("Buyer orders query error:", primary.error);
     return { orders: [], error: primary.error.message || "Unable to load orders" };
   }
 
   try {
     const service = createSupabaseServiceClient();
-    const privileged = await listOrders(service, userId, LIST_SELECT);
+    let privileged = await listOrders(service, userId, select);
+    if (privileged.error && fallbackSelect && !isOrderRlsRecursionError(privileged.error)) {
+      privileged = await listOrders(service, userId, fallbackSelect);
+    }
     if (privileged.error) {
       console.error("Buyer orders service-role fallback failed:", privileged.error);
       return { orders: [], error: "Unable to load orders" };
@@ -133,6 +189,26 @@ export async function loadBuyerOrders(
     console.error("Buyer orders service-role unavailable:", error);
     return { orders: [], error: "Unable to load orders" };
   }
+}
+
+export async function loadBuyerOrders(
+  sessionClient: SupabaseClient,
+  userId: string,
+): Promise<{ orders: BuyerOrder[]; error: string | null }> {
+  return loadBuyerOrderList(sessionClient, userId, LIST_SELECT);
+}
+
+/** Orders with original_price / category / stock_unit for personal impact aggregation. */
+export async function loadBuyerOrdersForImpact(
+  sessionClient: SupabaseClient,
+  userId: string,
+): Promise<{ orders: BuyerOrder[]; error: string | null }> {
+  return loadBuyerOrderList(
+    sessionClient,
+    userId,
+    IMPACT_LIST_SELECT,
+    IMPACT_LIST_SELECT_FALLBACK,
+  );
 }
 
 export async function loadBuyerOrderById(
