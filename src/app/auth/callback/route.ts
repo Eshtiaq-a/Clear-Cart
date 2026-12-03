@@ -44,5 +44,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(dest);
   }
 
-  return NextResponse.redirect(new URL(next, url.origin));
+  const response = NextResponse.redirect(new URL(next, url.origin));
+  // Marks this browser as having completed a recovery callback (checked client-side).
+  // Not a secret — the server session cookie is the real authorization.
+  if (next === "/reset-password") {
+    response.cookies.set("cc_pw_recovery", "1", {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+      path: "/",
+      maxAge: 60 * 10,
+    });
+  }
+  return response;
 }

@@ -83,16 +83,8 @@ function ResetPasswordForm() {
     }
 
     async function establishRecoverySession() {
-      // Prefer an existing recovery session (set by /auth/callback PKCE exchange).
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (cancelled) return;
-
-      if (userData.user && !userError) {
-        setState({ status: "ready" });
-        return;
-      }
-
       // Legacy hash tokens from some email clients / template configs.
+      // Prefer recovery-typed tokens so a normal signed-in session alone is not enough.
       if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
         const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
         const access_token = hash.get("access_token");
@@ -117,6 +109,39 @@ function ResetPasswordForm() {
         }
       }
 
+      // PKCE recovery: /auth/callback exchanges the code and sets cc_pw_recovery.
+      const recoveryCookie = document.cookie
+        .split(";")
+        .map((part) => part.trim())
+        .some((part) => part === "cc_pw_recovery=1");
+      let recoveryFlag = recoveryCookie;
+      try {
+        if (sessionStorage.getItem("clearcart.recovery.authorized") === "1") {
+          recoveryFlag = true;
+        }
+      } catch {
+        // sessionStorage unavailable
+      }
+
+      if (recoveryFlag) {
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (cancelled) return;
+        if (userData.user && !userError) {
+          try {
+            sessionStorage.setItem("clearcart.recovery.authorized", "1");
+          } catch {
+            // ignore
+          }
+          setState({ status: "ready" });
+          return;
+        }
+        try {
+          sessionStorage.removeItem("clearcart.recovery.authorized");
+        } catch {
+          // ignore
+        }
+      }
+
       setState({ status: "invalid" });
     }
 
@@ -127,6 +152,11 @@ function ResetPasswordForm() {
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       if (cancelled) return;
       if (event === "PASSWORD_RECOVERY" && session) {
+        try {
+          sessionStorage.setItem("clearcart.recovery.authorized", "1");
+        } catch {
+          // ignore
+        }
         setState({ status: "ready" });
       }
     });
@@ -169,6 +199,12 @@ function ResetPasswordForm() {
       }
 
       // End the recovery session so the customer signs in with the new password.
+      try {
+        sessionStorage.removeItem("clearcart.recovery.authorized");
+      } catch {
+        // ignore
+      }
+      document.cookie = "cc_pw_recovery=; Max-Age=0; path=/; SameSite=Lax";
       await supabase.auth.signOut();
       setState({ status: "success" });
       window.setTimeout(() => {

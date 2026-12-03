@@ -77,4 +77,12 @@ describe("auth recovery helpers", () => {
     assert.equal(mapRecoveryLinkError("invalid flow state"), "invalid");
     assert.equal(mapRecoveryLinkError("something else"), "unknown");
   });
+
+  it("sanitizes user-facing auth errors", async () => {
+    const { userFacingAuthError } = await import("./auth-recovery.ts");
+    assert.equal(userFacingAuthError("Password should be at least 6 characters"), "Password should be at least 6 characters");
+    assert.equal(userFacingAuthError("Fatal exception stack sql jwt secret"), "Something went wrong. Please try again.");
+    assert.equal(userFacingAuthError(""), "Something went wrong. Please try again.");
+    assert.equal(userFacingAuthError("a".repeat(200)), "Something went wrong. Please try again.");
+  });
 });
