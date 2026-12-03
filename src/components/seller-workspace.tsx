@@ -789,18 +789,21 @@ export function SellerWorkspace({
                 </select>
               </div>
             </label>
-            <label>
-              Date type
-              <select value={form.date_type} onChange={(event) => updateField("date_type", event.target.value)}>
-                <option value="use_by">Use by (safety)</option>
-                <option value="best_before">Best before (quality)</option>
-              </select>
-              <span className="field-hint">Use-by is for safety-sensitive food. Best-before is a quality date and is not treated as an automatic ban after it passes.</span>
-            </label>
-            <label>
-              Expiry / best-before date
-              <input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} />
-            </label>
+            <div className="seller-expiry-pair">
+              <label>
+                Date type
+                <select value={form.date_type} onChange={(event) => updateField("date_type", event.target.value)}>
+                  <option value="use_by">Use by (safety)</option>
+                  <option value="best_before">Best before (quality)</option>
+                </select>
+                <span className="field-hint">Use-by is for safety-sensitive food. Best-before is a quality date and is not treated as an automatic ban after it passes.</span>
+              </label>
+              <label>
+                Expiry / best-before date
+                <input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} />
+                <span className="field-hint">Enter the labelled package date. AI never invents this field.</span>
+              </label>
+            </div>
             <label>
               Manufacturing date (optional)
               <input type="date" value={form.manufacturing_date} onChange={(event) => updateField("manufacturing_date", event.target.value)} />

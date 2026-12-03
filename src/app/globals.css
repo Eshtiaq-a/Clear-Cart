@@ -713,8 +713,18 @@ input:focus-visible {
 .pricing-suggestion .button { justify-self: start; margin-top: 6px; min-height: 38px; }
 .seller-ai-actions,
 .seller-ai-panel,
-.price-fairness-panel {
+.price-fairness-panel,
+.seller-expiry-pair {
   grid-column: 1 / -1;
+}
+.seller-expiry-pair {
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.seller-expiry-pair label {
+  margin: 0;
 }
 .seller-ai-actions {
   display: flex;
@@ -808,7 +818,14 @@ input:focus-visible {
   display: grid;
   gap: 10px;
   grid-template-columns: 24px minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 12px;
+}
+.listing-quality-item > span:last-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 .listing-quality-item b {
   color: var(--foreground);
@@ -822,16 +839,21 @@ input:focus-visible {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.45;
-  margin-top: 4px;
+  margin-top: 0;
+  overflow-wrap: anywhere;
 }
 .listing-quality-severity {
   background: var(--sand);
   border-radius: 999px;
   color: var(--muted);
+  display: inline-block;
   font-size: 10px;
   font-weight: 700;
+  margin-top: 2px;
+  max-width: 100%;
   padding: 2px 7px;
   text-transform: uppercase;
+  width: fit-content;
 }
 .listing-quality-item.is-ok .listing-quality-mark {
   background: var(--mint);
@@ -1113,6 +1135,11 @@ input:focus-visible {
 .seller-product-stock span { color: var(--muted); font-size: 10px; }
 .seller-product-stock strong { color: var(--forest); font-size: 14px; }
 @media (max-width: 700px) {
+  .site-header { overflow-x: clip; }
+  .header-inner { gap: 8px; min-width: 0; }
+  .header-actions { flex: 0 0 auto; gap: 4px; min-width: 0; }
+  .account-name { display: none; }
+  .account-menu-trigger { max-width: 40px; }
   .seller-stats { grid-template-columns: repeat(2, 1fr); }
   .seller-form { grid-template-columns: 1fr; max-width: none; }
   .seller-form label:nth-of-type(2),
@@ -1124,7 +1151,9 @@ input:focus-visible {
   .seller-form .listing-quality-panel,
   .seller-form .listing-preview-panel,
   .seller-form .seller-submit-row,
+  .seller-form .seller-expiry-pair,
   .seller-submit { grid-column: auto; }
+  .seller-expiry-pair { grid-template-columns: 1fr; }
   .listing-preview-card { grid-template-columns: 72px minmax(0, 1fr); }
   .listing-preview-card img,
   .listing-preview-placeholder { height: 72px; width: 72px; }
