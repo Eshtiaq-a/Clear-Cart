@@ -55,7 +55,7 @@ export default async function AccountPage() {
         <div className="account-links">
           <Link href="/account/orders"><strong>My Orders</strong><span>View your order history</span></Link>
           <Link href="/wishlist"><strong>Wishlist</strong><span>View your saved products</span></Link>
-          <Link href="/account/impact"><strong>Your Impact</strong><span>View your marketplace impact</span></Link>
+          <Link href="/account/impact"><strong>My Impact</strong><span>Savings, rescued products, and purchase impact</span></Link>
           <Link href="/account/settings"><strong>Settings</strong><span>Manage account preferences</span></Link>
           {!isRestricted && profile?.is_seller === true ? (
             <Link href="/seller"><strong>Seller Dashboard</strong><span>Manage your products</span></Link>

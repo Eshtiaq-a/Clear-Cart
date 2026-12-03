@@ -231,6 +231,7 @@ export function SiteHeader() {
                   <span>{userEmail}</span>
                   <Link href="/account" onClick={() => setAccountMenuOpen(false)}>Account</Link>
                   <Link href="/account/orders" onClick={() => setAccountMenuOpen(false)}>My Orders</Link>
+                  <Link href="/account/impact" onClick={() => setAccountMenuOpen(false)}>My Impact</Link>
                   {isSeller && (
                     <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Seller Dashboard</Link>
                   )}
@@ -338,7 +339,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer container">
       <div className="footer-brand"><Link className="brand" href="/">Clear <span>Cart</span><i>.</i></Link><p>Good products, better endings.</p></div>
-      <div className="footer-links"><div><strong>Explore</strong><Link href="/search">All products</Link><Link href="/search?sort=discount">Best discounts</Link><Link href="/account/impact">Our impact</Link></div><div><strong>For sellers</strong><Link href="/seller">Sell with Clear Cart</Link><Link href="/seller">Seller guidelines</Link><Link href="/seller">Seller help</Link></div><div><strong>Help</strong><Link href="/account">Your account</Link><Link href="/account/orders">Orders & returns</Link><Link href="/account/settings">Contact us</Link></div></div>
+      <div className="footer-links"><div><strong>Explore</strong><Link href="/search">All products</Link><Link href="/search?sort=discount">Best discounts</Link><Link href="/account/impact">My Impact</Link></div><div><strong>For sellers</strong><Link href="/seller">Sell with Clear Cart</Link><Link href="/seller">Seller guidelines</Link><Link href="/seller">Seller help</Link></div><div><strong>Help</strong><Link href="/account">Your account</Link><Link href="/account/orders">Orders & returns</Link><Link href="/account/settings">Contact us</Link></div></div>
       <div className="footer-bottom"><span>© 2026 Clear Cart · A fictional demo marketplace</span><span>English · BDT ৳</span></div>
     </footer>
   );
