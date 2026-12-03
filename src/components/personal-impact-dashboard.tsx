@@ -304,7 +304,48 @@ export function PersonalImpactDashboard() {
                 </div>
               </dl>
             </div>
+            <div className="pid-compare" aria-label="Original value compared with amount paid">
+              <div className="pid-compare-row">
+                <span>Original</span>
+                <div className="pid-compare-track">
+                  <span
+                    className="pid-compare-fill is-original"
+                    style={{
+                      width: `${Math.max(
+                        8,
+                        report.totals.originalValue > 0
+                          ? 100
+                          : 0,
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <strong>{formatFullMoney(report.totals.originalValue)}</strong>
+              </div>
+              <div className="pid-compare-row">
+                <span>Paid</span>
+                <div className="pid-compare-track">
+                  <span
+                    className="pid-compare-fill is-paid"
+                    style={{
+                      width: `${Math.max(
+                        8,
+                        report.totals.originalValue > 0
+                          ? (report.totals.amountPaid / report.totals.originalValue) * 100
+                          : report.totals.amountPaid > 0 ? 100 : 0,
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <strong>{formatFullMoney(report.totals.amountPaid)}</strong>
+              </div>
+            </div>
             <SavingsChart series={report.series} />
+            {report.series.length > 0 ? (
+              <p className="pid-chart-caption">
+                Monthly savings from confirmed and delivered purchases in the selected range.
+              </p>
+            ) : null}
           </section>
 
           <section className="pid-panel" aria-labelledby="pid-rescued-heading">
@@ -361,45 +402,57 @@ export function PersonalImpactDashboard() {
               </div>
               <Link className="text-link" href="/account/orders">Full order list →</Link>
             </div>
-            <div className="pid-history-table-wrap">
-              <table className="pid-history-table">
-                <caption className="sr-only">Purchase history with savings and eligibility</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Order</th>
-                    <th scope="col">Date</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Units</th>
-                    <th scope="col">Paid</th>
-                    <th scope="col">Savings</th>
-                    <th scope="col"><span className="sr-only">Open</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.history.map((row) => (
-                    <tr key={row.orderId} className={row.eligible ? undefined : "is-excluded"}>
-                      <td>
-                        <Link href={`/orders/${row.orderId}`}>
-                          {row.orderId.slice(0, 8).toUpperCase()}
-                        </Link>
-                      </td>
-                      <td>{formatDate(row.createdAt)}</td>
-                      <td>
-                        <span className={`pid-status ${row.eligible ? "is-eligible" : "is-muted"}`}>
-                          {row.status}
-                        </span>
-                      </td>
-                      <td>{row.units}</td>
-                      <td>{formatFullMoney(row.amountPaid)}</td>
-                      <td>{row.eligible ? formatFullMoney(row.savingsBdt) : "—"}</td>
-                      <td>
-                        <Link className="text-link" href={`/orders/${row.orderId}`}>View</Link>
-                      </td>
+            {report.history.length === 0 ? (
+              <div className="pid-empty-inline">
+                <strong>No purchases in this range</strong>
+                <span>Try a wider time filter, or browse the marketplace to place an order.</span>
+              </div>
+            ) : (
+              <div className="pid-history-table-wrap">
+                <table className="pid-history-table">
+                  <caption className="sr-only">Purchase history with savings and eligibility</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Order</th>
+                      <th scope="col">Date</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Units</th>
+                      <th scope="col">Paid</th>
+                      <th scope="col">Savings</th>
+                      <th scope="col"><span className="sr-only">Open</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {report.history.slice(0, 25).map((row) => (
+                      <tr key={row.orderId} className={row.eligible ? undefined : "is-excluded"}>
+                        <td>
+                          <Link href={`/orders/${row.orderId}`}>
+                            {row.orderId.slice(0, 8).toUpperCase()}
+                          </Link>
+                        </td>
+                        <td>{formatDate(row.createdAt)}</td>
+                        <td>
+                          <span className={`pid-status ${row.eligible ? "is-eligible" : "is-muted"}`}>
+                            {row.status}
+                          </span>
+                        </td>
+                        <td>{row.units}</td>
+                        <td>{formatFullMoney(row.amountPaid)}</td>
+                        <td>{row.eligible ? formatFullMoney(row.savingsBdt) : "—"}</td>
+                        <td>
+                          <Link className="text-link" href={`/orders/${row.orderId}`}>View</Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {report.history.length > 25 ? (
+                  <p className="pid-chart-caption">
+                    Showing the 25 most recent orders in this range. Open My Orders for the complete list.
+                  </p>
+                ) : null}
+              </div>
+            )}
           </section>
 
           <section className="pid-panel pid-env" aria-labelledby="pid-env-heading">

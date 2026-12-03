@@ -2102,10 +2102,48 @@ input:focus-visible {
   font-weight: 800;
   margin: 0;
 }
+.pid-compare {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.pid-compare-row {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+.pid-compare-row > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.pid-compare-track {
+  background: var(--sand);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+.pid-compare-fill {
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  min-width: 8px;
+}
+.pid-compare-fill.is-original { background: #9bb5ae; }
+.pid-compare-fill.is-paid { background: var(--forest); }
+.pid-compare-row strong { font-size: 13px; }
 .pid-chart {
   display: block;
   height: auto;
   width: 100%;
+}
+.pid-chart-caption {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 10px 0 0;
 }
 .pid-chart-grid { stroke: var(--line); stroke-width: 1; }
 .pid-chart-axis {
