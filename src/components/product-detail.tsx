@@ -10,6 +10,7 @@ import { trackProductEvent } from "@/lib/product-analytics";
 import { useCart } from "./cart-provider";
 import { Badge, Icon, Card } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
+import { ExpiryTransparencyPanel } from "./expiry-transparency-panel";
 import { PriceFairnessPanel } from "./price-fairness-panel";
 import { ProductCard, SectionHeading } from "./marketplace";
 import { ProductGallery } from "./product-gallery";
@@ -17,6 +18,7 @@ import { ProductBreadcrumbs } from "./product-breadcrumbs";
 import { ProductSpecifications } from "./product-specifications";
 import { RecentlyViewed } from "./recently-viewed";
 import { VerifiedCo2Impact } from "./verified-co2-impact";
+import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
@@ -78,17 +80,27 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   const savings = productRepository.calculateSavings(product);
   const discountPercentage = productRepository.calculateDiscountPercentage(product);
   const expiryValue = product.expiry_date ?? product.expiryDate ?? null;
+  const transparency = assessExpiryTransparency({
+    category: product.category,
+    expiry_date: expiryValue,
+    date_type: product.date_type ?? null,
+    storage_instructions: product.storage_instructions ?? null,
+    product_condition: product.product_condition ?? null,
+    manufacturing_date: product.manufacturing_date ?? null,
+    batch_code: product.batch_code ?? null,
+  });
   const pricing = computeSuggestedPrice({
     original_price: product.originalPrice,
     expiry_date: expiryValue,
     demand_level: product.demand_level ?? "medium",
     stock: product.remainingStock,
     price_floor: product.price_floor ?? 0,
+    category: product.category,
   });
-  const expired = pricing.blocked;
+  const unavailable = !transparency.isPurchasable || product.status === "sold-out" || maxQuantity <= 0;
   const stockUnit = normalizeStockUnit(product.stock_unit ?? product.stockUnit);
-  const availability = expired && (product.status === "sold-out" || maxQuantity <= 0)
-    ? "Expired — unavailable"
+  const availability = !transparency.isPurchasable
+    ? (transparency.status === "expired" ? "Expired — unavailable" : "Unavailable")
     : formatStockAvailability(maxQuantity, stockUnit, product.status);
 
   function toggleWishlist() {
@@ -169,14 +181,18 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
           </div>
 
           <div className="detail-facts">
-            {expiryValue ? (
-              <span className="detail-expiry">
-                <Icon name="leaf" size={17} />
-                <ExpiryCountdown expiryDate={expiryValue} />
-              </span>
-            ) : (
-              <span><Icon name="spark" size={17} /> Clearance offer</span>
-            )}
+            <span className="detail-expiry">
+              <Icon name="leaf" size={17} />
+              {expiryValue || transparency.missingExpiry ? (
+                <ExpiryCountdown
+                  expiryDate={expiryValue}
+                  dateType={product.date_type}
+                  category={product.category}
+                />
+              ) : (
+                <span>No dated label provided</span>
+              )}
+            </span>
             <span className={product.status === "sold-out" || maxQuantity <= (stockUnit === "kg" ? 2 : 5) ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
           </div>
 
@@ -188,7 +204,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             </p>
           </div>
 
-          {!expired && product.status !== "sold-out" && maxQuantity > 0 ? (
+          {!unavailable ? (
             <div className="purchase-row">
               <div className="quantity-control" aria-label="Quantity selector">
                 <button type="button" onClick={() => updateQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity">−</button>
@@ -200,7 +216,9 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             </div>
           ) : (
             <div className="sold-out-actions">
-              <button className="button button-secondary" type="button" disabled>{expired ? "Expired — unavailable" : "Sold out"}</button>
+              <button className="button button-secondary" type="button" disabled>
+                {!transparency.isPurchasable ? "Expired — unavailable" : "Sold out"}
+              </button>
               <button className={saved ? "detail-wishlist active" : "detail-wishlist"} type="button" onClick={toggleWishlist} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Icon name="heart" size={19} /></button>
             </div>
           )}
@@ -211,6 +229,17 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
         </div>
       </section>
 
+      <div className="container">
+        <ExpiryTransparencyPanel
+          category={product.category}
+          expiryDate={expiryValue}
+          dateType={product.date_type}
+          storageInstructions={product.storage_instructions}
+          productCondition={product.product_condition}
+          manufacturingDate={product.manufacturing_date}
+          batchCode={product.batch_code}
+        />
+      </div>
       <div className="container"><ProductSpecifications product={product} /></div>
 
       {related.length > 0 && (

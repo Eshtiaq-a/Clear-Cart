@@ -12,6 +12,10 @@ type ProductRow = {
   seller_id: string | null;
   deleted_at: string | null;
   created_at: string;
+  expiry_date?: string | null;
+  date_type?: string | null;
+  storage_instructions?: string | null;
+  product_condition?: string | null;
 };
 
 export default function AdminProductsPage() {
@@ -109,6 +113,7 @@ export default function AdminProductsPage() {
             <thead>
               <tr>
                 <th>Product</th>
+                <th>Expiry transparency</th>
                 <th>Price</th>
                 <th>Stock</th>
                 <th>Status</th>
@@ -121,6 +126,15 @@ export default function AdminProductsPage() {
                   <td>
                     <strong>{item.name}</strong>
                     <span>{item.category}</span>
+                  </td>
+                  <td>
+                    <span>
+                      {item.date_type === "use_by" ? "Use by" : item.date_type === "best_before" ? "Best before" : "Date"}
+                      {": "}
+                      {item.expiry_date || "missing"}
+                    </span>
+                    {item.product_condition ? <span>Condition: {item.product_condition}</span> : null}
+                    {item.storage_instructions ? <span>{item.storage_instructions}</span> : null}
                   </td>
                   <td>৳{Number(item.discounted_price).toLocaleString("en-BD")}</td>
                   <td>{item.stock}</td>

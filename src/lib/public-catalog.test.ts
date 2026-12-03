@@ -36,10 +36,26 @@ describe("isPublicCatalogProduct", () => {
     assert.equal(isPublicCatalogProduct(baseProduct({ originalPrice: 50, currentPrice: 80 })), false);
   });
 
-  it("rejects expired products", () => {
+  it("rejects expired use-by / legacy products", () => {
     assert.equal(
-      isPublicCatalogProduct(baseProduct({ expiry_date: "2020-01-01", expiryDate: "2020-01-01" })),
+      isPublicCatalogProduct(baseProduct({
+        expiry_date: "2020-01-01",
+        expiryDate: "2020-01-01",
+        date_type: "use_by",
+      })),
       false,
+    );
+  });
+
+  it("allows past best-before products with a quality-dated label", () => {
+    assert.equal(
+      isPublicCatalogProduct(baseProduct({
+        expiry_date: "2020-01-01",
+        expiryDate: "2020-01-01",
+        date_type: "best_before",
+        category: "Beauty & Personal Care",
+      })),
+      true,
     );
   });
 

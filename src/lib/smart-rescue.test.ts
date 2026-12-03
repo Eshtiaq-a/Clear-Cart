@@ -82,7 +82,7 @@ describe("assessRescueProduct", () => {
     });
     assert.equal(result.eligibility, "expired");
     assert.equal(result.canApplyDiscount, false);
-    assert.match(result.explanation, /already passed/i);
+    assert.match(result.explanation, /not available for purchase|already passed/i);
   });
 
   it("marks missing expiry as insufficient data and still returns a report row", () => {

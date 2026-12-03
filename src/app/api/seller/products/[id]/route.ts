@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
+import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
+import { normalizeStockUnit } from "@/lib/stock-unit";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,30 +17,38 @@ export async function PATCH(
 
     const { data: product, error: productError } = await supabase
       .from("products")
-      .select("id, seller_id, deleted_at")
+      .select("id, seller_id, deleted_at, category, expiry_date, date_type, manufacturing_date, storage_instructions, product_condition, batch_code")
       .eq("id", id)
       .maybeSingle();
 
     if (productError) {
       console.error("Seller product ownership lookup error:", productError);
-      return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
+      // Older schemas may lack transparency columns — retry a minimal ownership check.
+      const fallback = await supabase
+        .from("products")
+        .select("id, seller_id, deleted_at, category, expiry_date")
+        .eq("id", id)
+        .maybeSingle();
+      if (fallback.error || !fallback.data || fallback.data.deleted_at) {
+        return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
+      }
+      if (fallback.data.seller_id !== user.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
-    if (!product || product.deleted_at) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
-    }
-
-    if (product.seller_id !== user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const owned = product ?? null;
+    if (owned) {
+      if (owned.deleted_at) {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      }
+      if (owned.seller_id !== user.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
     const body = await request.json();
-    const update: {
-      original_price?: number;
-      discounted_price?: number;
-      stock?: number;
-      stock_unit?: "piece" | "kg";
-    } = {};
+    const update: Record<string, unknown> = {};
 
     if (body.original_price !== undefined) {
       const originalPrice = Number(body.original_price);
@@ -68,11 +78,55 @@ export async function PATCH(
       if (body.stock_unit !== "piece" && body.stock_unit !== "kg") {
         return NextResponse.json({ error: "Stock unit must be piece or kg" }, { status: 400 });
       }
-      update.stock_unit = body.stock_unit;
+      update.stock_unit = normalizeStockUnit(body.stock_unit);
+    }
+
+    const expiryFieldsTouched = [
+      "expiry_date",
+      "date_type",
+      "storage_instructions",
+      "product_condition",
+      "manufacturing_date",
+      "batch_code",
+    ].some((key) => body[key] !== undefined);
+
+    if (expiryFieldsTouched) {
+      const existingCategory = typeof owned?.category === "string" ? owned.category : "";
+      const validated = validateExpiryTransparencyFields({
+        category: existingCategory,
+        expiry_date: body.expiry_date !== undefined ? body.expiry_date : owned?.expiry_date,
+        date_type: body.date_type !== undefined ? body.date_type : owned?.date_type,
+        storage_instructions: body.storage_instructions !== undefined
+          ? body.storage_instructions
+          : owned?.storage_instructions,
+        product_condition: body.product_condition !== undefined
+          ? body.product_condition
+          : owned?.product_condition,
+        manufacturing_date: body.manufacturing_date !== undefined
+          ? body.manufacturing_date
+          : owned?.manufacturing_date,
+        batch_code: body.batch_code !== undefined ? body.batch_code : owned?.batch_code,
+        requireExpiry: false,
+      });
+      if (!validated.ok) {
+        return NextResponse.json({ error: validated.error }, { status: 400 });
+      }
+      if (body.expiry_date !== undefined) update.expiry_date = validated.values.expiry_date;
+      if (body.date_type !== undefined) update.date_type = validated.values.date_type;
+      if (body.storage_instructions !== undefined) {
+        update.storage_instructions = validated.values.storage_instructions;
+      }
+      if (body.product_condition !== undefined) {
+        update.product_condition = validated.values.product_condition;
+      }
+      if (body.manufacturing_date !== undefined) {
+        update.manufacturing_date = validated.values.manufacturing_date;
+      }
+      if (body.batch_code !== undefined) update.batch_code = validated.values.batch_code;
     }
 
     if (Object.keys(update).length === 0) {
-      return NextResponse.json({ error: "No price or stock changes supplied" }, { status: 400 });
+      return NextResponse.json({ error: "No product changes supplied" }, { status: 400 });
     }
 
     const { data: existingProduct, error: existingProductError } = await supabase
@@ -89,8 +143,12 @@ export async function PATCH(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    const nextOriginalPrice = update.original_price ?? Number(existingProduct.original_price);
-    const nextDiscountedPrice = update.discounted_price ?? Number(existingProduct.discounted_price);
+    const nextOriginalPrice = update.original_price !== undefined
+      ? Number(update.original_price)
+      : Number(existingProduct.original_price);
+    const nextDiscountedPrice = update.discounted_price !== undefined
+      ? Number(update.discounted_price)
+      : Number(existingProduct.discounted_price);
     if (
       nextDiscountedPrice < 0
       || nextDiscountedPrice > nextOriginalPrice
@@ -117,12 +175,29 @@ export async function PATCH(
       .update(update)
       .eq("id", id)
       .eq("seller_id", user.id)
-      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, created_at")
+      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, created_at")
       .single();
 
     if (error) {
-      console.error("Seller product update error:", error);
-      return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
+      // Retry without transparency columns when migration 011 is not applied yet.
+      const legacyUpdate = { ...update };
+      delete legacyUpdate.date_type;
+      delete legacyUpdate.storage_instructions;
+      delete legacyUpdate.product_condition;
+      delete legacyUpdate.manufacturing_date;
+      delete legacyUpdate.batch_code;
+      const legacy = await supabase
+        .from("products")
+        .update(legacyUpdate)
+        .eq("id", id)
+        .eq("seller_id", user.id)
+        .select("id, seller_id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, created_at")
+        .single();
+      if (legacy.error) {
+        console.error("Seller product update error:", error, legacy.error);
+        return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
+      }
+      return NextResponse.json(legacy.data);
     }
 
     return NextResponse.json(data);

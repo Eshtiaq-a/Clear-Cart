@@ -1,14 +1,7 @@
-import type { Product } from "@/data/products";
+import type { Product } from "../data/products.ts";
+import { assessExpiryTransparency } from "./expiry-transparency.ts";
 
-function utcTodayKey(now = new Date()): string {
-  return [
-    now.getUTCFullYear(),
-    String(now.getUTCMonth() + 1).padStart(2, "0"),
-    String(now.getUTCDate()).padStart(2, "0"),
-  ].join("-");
-}
-
-/** Public-storefront eligibility: named, priced, not expired. */
+/** Public-storefront eligibility: named, priced, and purchasable under expiry policy. */
 export function isPublicCatalogProduct(product: Product, now = new Date()): boolean {
   const name = product.name?.trim();
   if (!name) return false;
@@ -16,8 +9,15 @@ export function isPublicCatalogProduct(product: Product, now = new Date()): bool
   if (!(product.originalPrice > 0)) return false;
   if (product.originalPrice < product.currentPrice) return false;
 
-  const expiry = product.expiry_date ?? product.expiryDate ?? null;
-  if (expiry && expiry < utcTodayKey(now)) return false;
+  const transparency = assessExpiryTransparency({
+    category: product.category,
+    expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+    date_type: product.date_type ?? null,
+    storage_instructions: product.storage_instructions ?? null,
+    product_condition: product.product_condition ?? null,
+    manufacturing_date: product.manufacturing_date ?? null,
+    batch_code: product.batch_code ?? null,
+  }, now);
 
-  return true;
+  return transparency.isPurchasable;
 }

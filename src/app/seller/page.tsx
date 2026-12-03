@@ -35,6 +35,11 @@ export default async function SellerPage() {
     stock_unit?: "piece" | "kg" | null;
     image_url: string;
     expiry_date: string | null;
+    date_type?: "best_before" | "use_by" | null;
+    storage_instructions?: string | null;
+    product_condition?: string | null;
+    manufacturing_date?: string | null;
+    batch_code?: string | null;
     demand_level: "low" | "medium" | "high" | null;
     price_floor: number | null;
   }> = [];
@@ -42,7 +47,7 @@ export default async function SellerPage() {
   if (isSeller) {
     const { data, error: productsError } = await supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, deleted_at")
+      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, deleted_at")
       .eq("seller_id", user.id)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });

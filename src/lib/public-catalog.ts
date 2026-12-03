@@ -15,14 +15,6 @@ export { isPublicCatalogProduct } from "@/lib/public-catalog-guards";
 
 const CATALOG_TIMEOUT_MS = 8_000;
 
-function utcTodayKey(now = new Date()): string {
-  return [
-    now.getUTCFullYear(),
-    String(now.getUTCMonth() + 1).padStart(2, "0"),
-    String(now.getUTCDate()).padStart(2, "0"),
-  ].join("-");
-}
-
 function demoCatalog(category?: string | null): PublicCatalogResult {
   const products = (category
     ? getDemoProductsByCategory(category)
@@ -63,7 +55,7 @@ export async function getPublicCatalog(options?: {
     let query = supabase
       .from("products")
       .select(
-        "id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at, deleted_at",
+        "id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at, deleted_at",
       )
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
@@ -112,13 +104,8 @@ export async function getPublicCatalog(options?: {
       }
     }
 
-    const todayKey = utcTodayKey();
     const products = (rows ?? [])
-      .filter((row) => {
-        if (!row.name?.trim()) return false;
-        const expiry = typeof row.expiry_date === "string" ? row.expiry_date : null;
-        return !expiry || expiry >= todayKey;
-      })
+      .filter((row) => Boolean(row.name?.trim()))
       .map((row) => mapProductRow(row))
       .filter((product) => isPublicCatalogProduct(product));
 

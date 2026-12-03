@@ -50,6 +50,11 @@ export interface Product {
   stock_unit?: StockUnit | null;
   expiryDate?: string;
   expiry_date?: string | null;
+  date_type?: "best_before" | "use_by" | null;
+  storage_instructions?: string | null;
+  product_condition?: string | null;
+  manufacturing_date?: string | null;
+  batch_code?: string | null;
   demand_level?: DemandLevel | null;
   price_floor?: number | null;
   status: ProductStatus;

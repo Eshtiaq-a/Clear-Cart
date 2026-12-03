@@ -9,6 +9,7 @@ import { SmartRescueEngine } from "@/components/smart-rescue-engine";
 import { marketplaceCategories } from "@/data/categories";
 import type { ListingAssistResult } from "@/lib/ai/listing-assist";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
+import { getCategoryExpiryPolicy } from "@/lib/expiry-transparency";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import {
   isAllowedProductImage,
@@ -38,6 +39,11 @@ type SellerProduct = {
   stock_unit?: StockUnit | null;
   image_url: string;
   expiry_date?: string | null;
+  date_type?: "best_before" | "use_by" | null;
+  storage_instructions?: string | null;
+  product_condition?: string | null;
+  manufacturing_date?: string | null;
+  batch_code?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
 };
@@ -72,9 +78,24 @@ export function SellerWorkspace({
     stock_unit: "piece" as StockUnit,
     image_url: "",
     expiry_date: "",
+    date_type: "best_before",
+    storage_instructions: "",
+    product_condition: "good",
+    manufacturing_date: "",
+    batch_code: "",
     demand_level: "medium",
     price_floor: "",
   });
+  const [editingExpiryId, setEditingExpiryId] = useState<string | null>(null);
+  const [expiryEdit, setExpiryEdit] = useState({
+    expiry_date: "",
+    date_type: "best_before",
+    storage_instructions: "",
+    product_condition: "good",
+    manufacturing_date: "",
+    batch_code: "",
+  });
+  const [savingExpiryId, setSavingExpiryId] = useState<string | null>(null);
 
   async function loadProducts() {
     try {
@@ -88,6 +109,51 @@ export function SellerWorkspace({
     } catch (caughtError) {
       console.error("Seller products load error:", caughtError);
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load seller products");
+    }
+  }
+
+  function beginExpiryEdit(product: SellerProduct) {
+    setEditingExpiryId(product.id);
+    setExpiryEdit({
+      expiry_date: product.expiry_date ?? "",
+      date_type: product.date_type ?? "best_before",
+      storage_instructions: product.storage_instructions ?? "",
+      product_condition: product.product_condition ?? "good",
+      manufacturing_date: product.manufacturing_date ?? "",
+      batch_code: product.batch_code ?? "",
+    });
+  }
+
+  async function saveExpiryEdit(product: SellerProduct) {
+    setError("");
+    setSuccess("");
+    setSavingExpiryId(product.id);
+    try {
+      const response = await fetch(`/api/seller/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          expiry_date: expiryEdit.expiry_date || null,
+          date_type: expiryEdit.date_type || null,
+          storage_instructions: expiryEdit.storage_instructions || null,
+          product_condition: expiryEdit.product_condition || null,
+          manufacturing_date: expiryEdit.manufacturing_date || null,
+          batch_code: expiryEdit.batch_code || null,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error || "Unable to update expiry information");
+      }
+      setSuccess(`Updated expiry transparency for “${product.name}”.`);
+      setEditingExpiryId(null);
+      await loadProducts();
+      router.refresh();
+    } catch (caughtError) {
+      console.error("Seller expiry update error:", caughtError);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to update expiry information");
+    } finally {
+      setSavingExpiryId(null);
     }
   }
 
@@ -310,7 +376,13 @@ export function SellerWorkspace({
       if (!form.name.trim()) throw new Error("Product name is required.");
       if (!form.description.trim()) throw new Error("Description is required.");
       if (!form.category.trim()) throw new Error("Category is required.");
-      if (!form.expiry_date) throw new Error("Expiry date is required.");
+      const categoryPolicy = getCategoryExpiryPolicy(form.category.trim());
+      if (categoryPolicy.expiryRequiredOnCreate && !form.expiry_date) {
+        throw new Error("Expiry or best-before date is required for this category.");
+      }
+      if (form.expiry_date && !form.date_type) {
+        throw new Error("Select whether the date is a use-by or best-before date.");
+      }
       if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
         throw new Error("Original price must be a number greater than 0.");
       }
@@ -349,6 +421,11 @@ export function SellerWorkspace({
           category: form.category.trim(),
           image_url: imageUrl,
           expiry_date: form.expiry_date,
+          date_type: form.date_type,
+          storage_instructions: form.storage_instructions,
+          product_condition: form.product_condition,
+          manufacturing_date: form.manufacturing_date || null,
+          batch_code: form.batch_code,
           demand_level: form.demand_level,
           original_price: originalPrice,
           discounted_price: discountedPrice,
@@ -371,6 +448,11 @@ export function SellerWorkspace({
         stock_unit: "piece",
         image_url: "",
         expiry_date: "",
+        date_type: "best_before",
+        storage_instructions: "",
+        product_condition: "good",
+        manufacturing_date: "",
+        batch_code: "",
         demand_level: "medium",
         price_floor: "",
       });
@@ -543,7 +625,45 @@ export function SellerWorkspace({
                 </select>
               </div>
             </label>
-            <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} /></label>
+            <label>
+              Date type
+              <select value={form.date_type} onChange={(event) => updateField("date_type", event.target.value)}>
+                <option value="use_by">Use by (safety)</option>
+                <option value="best_before">Best before (quality)</option>
+              </select>
+              <span className="field-hint">Use-by is for safety-sensitive food. Best-before is a quality date and is not treated as an automatic ban after it passes.</span>
+            </label>
+            <label>
+              Expiry / best-before date
+              <input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} />
+            </label>
+            <label>
+              Manufacturing date (optional)
+              <input type="date" value={form.manufacturing_date} onChange={(event) => updateField("manufacturing_date", event.target.value)} />
+            </label>
+            <label>
+              Product condition
+              <select value={form.product_condition} onChange={(event) => updateField("product_condition", event.target.value)}>
+                <option value="new">New</option>
+                <option value="like_new">Like new</option>
+                <option value="good">Good</option>
+                <option value="fair">Fair</option>
+                <option value="packaging_damaged">Packaging damaged</option>
+              </select>
+            </label>
+            <label className="seller-price-floor-field">
+              Storage instructions
+              <textarea
+                value={form.storage_instructions}
+                onChange={(event) => updateField("storage_instructions", event.target.value)}
+                placeholder="e.g. Keep refrigerated below 5°C"
+                rows={2}
+              />
+            </label>
+            <label>
+              Batch / lot code (optional)
+              <input value={form.batch_code} onChange={(event) => updateField("batch_code", event.target.value)} placeholder="Optional batch or lot ID" />
+            </label>
             {fairness && (
               <PriceFairnessPanel
                 fairness={fairness}
@@ -637,11 +757,100 @@ export function SellerWorkspace({
                         {product.name}
                       </button>
                       <span>{product.category}</span>
+                      <span className="seller-expiry-meta">
+                        {product.date_type === "use_by" ? "Use by" : product.date_type === "best_before" ? "Best before" : "Expiry"}
+                        {": "}
+                        {product.expiry_date || "not set"}
+                      </span>
                       {risk && (
                         <span className={`seller-risk-badge tone-${tone}`}>
                           {urgencyLabel(risk.blocked ? "blocked" : risk.urgencyLevel)}
                           {risk.countdownLabel ? ` · ${risk.countdownLabel}` : ""}
                         </span>
+                      )}
+                      {editingExpiryId === product.id ? (
+                        <div className="seller-expiry-editor">
+                          <label>
+                            Date type
+                            <select
+                              value={expiryEdit.date_type}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, date_type: event.target.value }))}
+                            >
+                              <option value="use_by">Use by</option>
+                              <option value="best_before">Best before</option>
+                            </select>
+                          </label>
+                          <label>
+                            Labelled date
+                            <input
+                              type="date"
+                              value={expiryEdit.expiry_date}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, expiry_date: event.target.value }))}
+                            />
+                          </label>
+                          <label>
+                            Manufacturing
+                            <input
+                              type="date"
+                              value={expiryEdit.manufacturing_date}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, manufacturing_date: event.target.value }))}
+                            />
+                          </label>
+                          <label>
+                            Condition
+                            <select
+                              value={expiryEdit.product_condition}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, product_condition: event.target.value }))}
+                            >
+                              <option value="new">New</option>
+                              <option value="like_new">Like new</option>
+                              <option value="good">Good</option>
+                              <option value="fair">Fair</option>
+                              <option value="packaging_damaged">Packaging damaged</option>
+                            </select>
+                          </label>
+                          <label className="seller-expiry-editor-wide">
+                            Storage
+                            <input
+                              value={expiryEdit.storage_instructions}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, storage_instructions: event.target.value }))}
+                              placeholder="Storage instructions"
+                            />
+                          </label>
+                          <label>
+                            Batch
+                            <input
+                              value={expiryEdit.batch_code}
+                              onChange={(event) => setExpiryEdit((current) => ({ ...current, batch_code: event.target.value }))}
+                              placeholder="Batch / lot"
+                            />
+                          </label>
+                          <div className="seller-expiry-editor-actions">
+                            <button
+                              type="button"
+                              className="button button-primary"
+                              disabled={savingExpiryId === product.id}
+                              onClick={() => void saveExpiryEdit(product)}
+                            >
+                              {savingExpiryId === product.id ? "Saving…" : "Save expiry info"}
+                            </button>
+                            <button
+                              type="button"
+                              className="button button-secondary"
+                              onClick={() => setEditingExpiryId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="seller-edit-expiry-btn"
+                          onClick={() => beginExpiryEdit(product)}
+                        >
+                          Edit expiry transparency
+                        </button>
                       )}
                     </div>
                     <div className="seller-product-pricing">

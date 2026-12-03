@@ -1,4 +1,9 @@
-import { daysUntilExpiry, formatCountdownLabel } from "./expiry.ts";
+import { formatCountdownLabel } from "./expiry.ts";
+import {
+  assessExpiryTransparency,
+  dateTypeLabel,
+  type ExpiryDateType,
+} from "./expiry-transparency.ts";
 import { computeSuggestedPrice } from "./pricing.ts";
 import { formatStockAmount, normalizeStockUnit, type StockUnit } from "./stock-unit.ts";
 
@@ -20,11 +25,13 @@ export type RescueProductInput = {
   id: string;
   name: string;
   image_url?: string | null;
+  category?: string | null;
   stock: number;
   stock_unit?: string | null;
   original_price: number;
   discounted_price: number;
   expiry_date?: string | null;
+  date_type?: ExpiryDateType | string | null;
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
   /** Units sold per day over the analytics window, when known. */
@@ -45,8 +52,11 @@ export type RescueRecommendation = {
   currentPrice: number;
   currentDiscountPercent: number;
   expiryDate: string | null;
+  dateType: ExpiryDateType | null;
+  dateTypeLabel: string;
   daysToExpiry: number | null;
   remainingShelfLifeLabel: string;
+  freshnessStatus: string;
   riskLevel: RescueRiskLevel;
   eligibility: RescueEligibility;
   recommendedAction: string;
@@ -200,14 +210,16 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
   const priceFloor = Number.isFinite(Number(product.price_floor))
     ? Math.max(0, Number(product.price_floor))
     : 0;
-  const daysToExpiry = daysUntilExpiry(product.expiry_date ?? null);
+  const transparency = assessExpiryTransparency({
+    category: product.category,
+    expiry_date: product.expiry_date,
+    date_type: product.date_type,
+  });
+  const daysToExpiry = transparency.daysRemaining;
   const remainingShelfLifeLabel =
-    formatCountdownLabel(daysToExpiry)
-    ?? (daysToExpiry === null
-      ? "Expiry not set"
-      : daysToExpiry > 7
-        ? `${daysToExpiry} days left`
-        : "Unknown shelf life");
+    transparency.remainingShelfLifeLabel
+    || formatCountdownLabel(daysToExpiry)
+    || "Shelf life unknown";
   const salesVelocity =
     product.salesVelocity == null || !Number.isFinite(Number(product.salesVelocity))
       ? null
@@ -222,11 +234,14 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       : Math.max(1, Number(product.salesWindowDays));
 
   const dataPoints: string[] = [
+    `Category: ${product.category?.trim() || "not set"}`,
     `Stock: ${stockLabel}`,
     `Original price: ৳${roundCurrency(Number.isFinite(originalPrice) ? originalPrice : 0)}`,
     `Current selling price: ৳${roundCurrency(Number.isFinite(currentPrice) ? currentPrice : 0)}`,
-    `Expiry/best-before: ${product.expiry_date?.trim() || "not set"}`,
+    `Date type: ${dateTypeLabel(transparency.dateType)}`,
+    `Labelled date: ${product.expiry_date?.trim() || "not set"}`,
     `Remaining shelf life: ${remainingShelfLifeLabel}`,
+    `Freshness status: ${transparency.statusLabel}`,
     `Demand level: ${product.demand_level ?? "not set"}`,
     `Price floor: ${priceFloor > 0 ? `৳${roundCurrency(priceFloor)}` : "not set"}`,
   ];
@@ -239,20 +254,30 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
     dataPoints.push("Sales velocity: unavailable");
   }
 
+  const shared = {
+    productId: product.id,
+    productName: product.name,
+    imageUrl: product.image_url ?? null,
+    stock,
+    stockUnit,
+    stockLabel,
+    expiryDate: product.expiry_date ?? null,
+    dateType: transparency.dateType,
+    dateTypeLabel: transparency.dateTypeLabel,
+    daysToExpiry,
+    remainingShelfLifeLabel,
+    freshnessStatus: transparency.status,
+    salesVelocity,
+    unitsSoldWindow,
+    salesWindowDays,
+  };
+
   if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !Number.isFinite(currentPrice) || currentPrice < 0) {
     return {
-      productId: product.id,
-      productName: product.name,
-      imageUrl: product.image_url ?? null,
-      stock,
-      stockUnit,
-      stockLabel,
+      ...shared,
       originalPrice: Number.isFinite(originalPrice) ? originalPrice : 0,
       currentPrice: Number.isFinite(currentPrice) ? currentPrice : 0,
       currentDiscountPercent: 0,
-      expiryDate: product.expiry_date ?? null,
-      daysToExpiry,
-      remainingShelfLifeLabel,
       riskLevel: "insufficient_data",
       eligibility: "invalid_price",
       recommendedAction: "Fix invalid pricing before rescue suggestions can run",
@@ -277,27 +302,16 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       pricingReasons: ["Invalid original or selling price"],
       canApplyDiscount: false,
       blockedReason: "Invalid price",
-      salesVelocity,
-      unitsSoldWindow,
-      salesWindowDays,
       inventoryValueAtRisk: 0,
     };
   }
 
   if (stock <= 0) {
     return {
-      productId: product.id,
-      productName: product.name,
-      imageUrl: product.image_url ?? null,
-      stock,
-      stockUnit,
-      stockLabel,
+      ...shared,
       originalPrice,
       currentPrice,
       currentDiscountPercent: percentOff(originalPrice, currentPrice),
-      expiryDate: product.expiry_date ?? null,
-      daysToExpiry,
-      remainingShelfLifeLabel,
       riskLevel: "low",
       eligibility: "out_of_stock",
       recommendedAction: "No rescue action — restock or archive if listing is finished",
@@ -322,27 +336,17 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       pricingReasons: ["Out of stock"],
       canApplyDiscount: false,
       blockedReason: "Out of stock",
-      salesVelocity,
-      unitsSoldWindow,
-      salesWindowDays,
       inventoryValueAtRisk: 0,
     };
   }
 
-  if (daysToExpiry !== null && daysToExpiry < 0) {
+  // Align with Expiry Transparency: unsafe/expired products cannot get sell-on discounts.
+  if (transparency.status === "expired") {
     return {
-      productId: product.id,
-      productName: product.name,
-      imageUrl: product.image_url ?? null,
-      stock,
-      stockUnit,
-      stockLabel,
+      ...shared,
       originalPrice,
       currentPrice,
       currentDiscountPercent: percentOff(originalPrice, currentPrice),
-      expiryDate: product.expiry_date ?? null,
-      daysToExpiry,
-      remainingShelfLifeLabel,
       riskLevel: "critical",
       eligibility: "expired",
       recommendedAction: "Do not discount for resale — remove or dispose per your policy",
@@ -350,26 +354,11 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       suggestedPrice: roundCurrency(currentPrice),
       customerSavingsPerUnit: 0,
       priceFloor,
-      explanation: buildRescueExplanation({
-        riskLevel: "critical",
-        eligibility: "expired",
-        daysToExpiry,
-        stock,
-        stockLabel,
-        currentPrice,
-        suggestedPrice: currentPrice,
-        priceFloor,
-        canApplyDiscount: false,
-        unitsSoldWindow,
-        salesWindowDays,
-      }),
+      explanation: `${transparency.safetyNote} Smart Rescue will not recommend a discount-to-sell action.`,
       dataPoints,
-      pricingReasons: ["Expired products cannot receive a rescue discount"],
+      pricingReasons: ["Expired or delivery-ineligible products cannot receive a rescue discount"],
       canApplyDiscount: false,
-      blockedReason: "Product has expired",
-      salesVelocity,
-      unitsSoldWindow,
-      salesWindowDays,
+      blockedReason: "Product is not eligible for sale",
       inventoryValueAtRisk: roundCurrency(currentPrice * stock),
     };
   }
@@ -381,13 +370,16 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
     stock,
     price_floor: priceFloor,
     salesVelocity,
+    category: product.category,
   });
 
-  const riskLevel = classifyRescueRisk({
-    daysToExpiry,
-    stock,
-    demandLevel: product.demand_level ?? null,
-  });
+  const riskLevel = transparency.missingExpiry
+    ? "insufficient_data"
+    : classifyRescueRisk({
+      daysToExpiry,
+      stock,
+      demandLevel: product.demand_level ?? null,
+    });
 
   let suggestedPrice = roundCurrency(pricing.suggestedPrice);
   if (priceFloor > 0 && suggestedPrice < priceFloor) {
@@ -400,7 +392,8 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
   const suggestedDiscountPercent = percentOff(originalPrice, suggestedPrice);
   const needsFurtherDiscount = suggestedPrice < currentPrice - 0.009;
   const canApplyDiscount =
-    needsFurtherDiscount
+    !transparency.missingExpiry
+    && needsFurtherDiscount
     && suggestedPrice >= 0
     && suggestedPrice <= originalPrice
     && (priceFloor <= 0 || suggestedPrice >= priceFloor - 0.009);
@@ -412,7 +405,12 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
 
   const recommendedAction = (() => {
     if (riskLevel === "insufficient_data") {
-      return "Add expiry/best-before date, then re-run Smart Rescue";
+      return "Add expiry/best-before date and date type, then re-run Smart Rescue";
+    }
+    if (transparency.status === "past_best_before") {
+      return canApplyDiscount
+        ? `Past best-before (quality). Review further discount to about ৳${suggestedPrice}`
+        : "Past best-before (quality) — monitor listing; no further discount proposed";
     }
     if (canApplyDiscount) {
       return `Review further discount to about ৳${suggestedPrice} (${suggestedDiscountPercent}% off original)`;
@@ -429,18 +427,10 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       : 0;
 
   return {
-    productId: product.id,
-    productName: product.name,
-    imageUrl: product.image_url ?? null,
-    stock,
-    stockUnit,
-    stockLabel,
+    ...shared,
     originalPrice: roundCurrency(originalPrice),
     currentPrice: roundCurrency(currentPrice),
     currentDiscountPercent: percentOff(originalPrice, currentPrice),
-    expiryDate: product.expiry_date ?? null,
-    daysToExpiry,
-    remainingShelfLifeLabel,
     riskLevel,
     eligibility,
     recommendedAction,
@@ -448,7 +438,7 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
     suggestedPrice,
     customerSavingsPerUnit,
     priceFloor: roundCurrency(priceFloor),
-    explanation: buildRescueExplanation({
+    explanation: `${buildRescueExplanation({
       riskLevel,
       eligibility,
       daysToExpiry,
@@ -460,14 +450,11 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       canApplyDiscount,
       unitsSoldWindow,
       salesWindowDays,
-    }),
+    })} Date type: ${transparency.dateTypeLabel}. ${transparency.safetyNote}`,
     dataPoints,
     pricingReasons: pricing.reasons,
     canApplyDiscount,
     blockedReason: null,
-    salesVelocity,
-    unitsSoldWindow,
-    salesWindowDays,
     inventoryValueAtRisk,
   };
 }

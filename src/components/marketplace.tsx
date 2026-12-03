@@ -89,6 +89,8 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
           <span className={product.remainingStock <= lowStockThreshold ? "stock-urgent" : ""}>{stockLabel}</span>
           <ExpiryCountdown
             expiryDate={product.expiry_date ?? product.expiryDate}
+            dateType={product.date_type}
+            category={product.category}
             compact
           />
         </div>

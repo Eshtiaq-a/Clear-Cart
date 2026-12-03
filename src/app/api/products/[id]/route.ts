@@ -15,11 +15,21 @@ export async function GET(
     const supabase = createClient(url, anonKey);
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
+      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at")
       .eq("id", id)
       .maybeSingle();
 
     if (error) {
+      const legacy = await supabase
+        .from("products")
+        .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (!legacy.error && legacy.data) {
+        return NextResponse.json(mapProductRow(legacy.data), {
+          headers: { "x-lastcall-catalog": "supabase" },
+        });
+      }
       console.error("Supabase product detail error — trying demo catalog:", error);
       const demo = getDemoProductById(id);
       if (demo) {

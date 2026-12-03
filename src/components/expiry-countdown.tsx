@@ -1,59 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
-  countdownTone,
-  daysUntilExpiry,
-  formatCountdownLabel,
-} from "@/lib/expiry";
+  assessExpiryTransparency,
+  cardFreshnessLabel,
+  formatExpiryDisplayDate,
+  type ExpiryDateType,
+} from "@/lib/expiry-transparency";
 
 export function ExpiryCountdown({
   expiryDate,
+  dateType = null,
+  category = null,
   className = "",
   compact = false,
 }: {
   expiryDate?: string | null;
+  dateType?: ExpiryDateType | string | null;
+  category?: string | null;
   className?: string;
   compact?: boolean;
 }) {
-  const [days, setDays] = useState(() => daysUntilExpiry(expiryDate));
-
-  useEffect(() => {
-    setDays(daysUntilExpiry(expiryDate));
-    const timer = window.setInterval(() => {
-      setDays(daysUntilExpiry(expiryDate));
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [expiryDate]);
-
-  const label = formatCountdownLabel(days);
-  if (!expiryDate || !label) {
-    if (!expiryDate) return null;
-    const dateLabel = new Date(expiryDate).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-    });
-    return (
-      <span className={`expiry-countdown tone-ok ${className}`.trim()}>
-        Best before {dateLabel}
-      </span>
-    );
-  }
-
-  const tone = countdownTone(days);
-  const dateLabel = new Date(expiryDate).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
+  const assessment = assessExpiryTransparency({
+    category,
+    expiry_date: expiryDate,
+    date_type: dateType,
   });
+
+  const cardLabel = cardFreshnessLabel(assessment);
+  if (!cardLabel) return null;
+
+  const displayDate = formatExpiryDisplayDate(assessment.expiryDate);
+  const title = displayDate
+    ? `${assessment.dateTypeLabel}: ${displayDate}`
+    : assessment.statusLabel;
+
+  const body = compact
+    ? cardLabel
+    : assessment.missingExpiry
+      ? cardLabel
+      : `${assessment.remainingShelfLifeLabel}${displayDate ? ` · ${assessment.dateTypeLabel} ${displayDate}` : ""}`;
 
   return (
     <span
-      className={`expiry-countdown tone-${tone} ${className}`.trim()}
+      className={`expiry-countdown tone-${assessment.freshnessTone} ${className}`.trim()}
       aria-live="polite"
-      title={`Best before ${dateLabel}`}
+      title={title}
     >
       <span className="expiry-countdown-pulse" aria-hidden="true" />
-      {compact ? label : `${label} · before ${dateLabel}`}
+      {body}
     </span>
   );
 }

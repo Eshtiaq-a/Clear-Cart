@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
+import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
 import { resolveProductImageUrl } from "@/lib/product-image";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
@@ -21,7 +22,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("products")
-      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, demand_level, price_floor, created_at, deleted_at")
+      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at, deleted_at")
       .eq("seller_id", user.id)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -71,6 +72,11 @@ export async function POST(request: NextRequest) {
       stock_unit,
       image_url,
       expiry_date,
+      date_type,
+      storage_instructions,
+      product_condition,
+      manufacturing_date,
+      batch_code,
       demand_level,
       price_floor,
     } = body;
@@ -105,10 +111,6 @@ export async function POST(request: NextRequest) {
     const demandLevel = ["low", "medium", "high"].includes(demand_level)
       ? demand_level
       : "medium";
-    const expiryDate =
-      typeof expiry_date === "string" && expiry_date.trim()
-        ? expiry_date.trim()
-        : null;
     const imageUrl = resolveProductImageUrl(
       typeof image_url === "string" ? image_url : "",
     );
@@ -135,6 +137,20 @@ export async function POST(request: NextRequest) {
       return jsonError("Price floor cannot be higher than the original price", 400);
     }
 
+    const expiryValidation = validateExpiryTransparencyFields({
+      category: category.trim(),
+      expiry_date,
+      date_type,
+      storage_instructions,
+      product_condition,
+      manufacturing_date,
+      batch_code,
+    });
+    if (!expiryValidation.ok) {
+      return jsonError(expiryValidation.error, 400);
+    }
+    const expiryFields = expiryValidation.values;
+
     const fullPayload = {
       seller_id: user.id,
       name: name.trim(),
@@ -145,7 +161,27 @@ export async function POST(request: NextRequest) {
       stock: stockValue,
       stock_unit: stockUnit,
       image_url: imageUrl,
-      expiry_date: expiryDate,
+      expiry_date: expiryFields.expiry_date,
+      date_type: expiryFields.date_type,
+      storage_instructions: expiryFields.storage_instructions,
+      product_condition: expiryFields.product_condition,
+      manufacturing_date: expiryFields.manufacturing_date,
+      batch_code: expiryFields.batch_code,
+      demand_level: demandLevel,
+      price_floor: priceFloor,
+    };
+
+    const withoutTransparency = {
+      seller_id: user.id,
+      name: fullPayload.name,
+      description: fullPayload.description,
+      category: fullPayload.category,
+      original_price: originalPrice,
+      discounted_price: discountedPrice,
+      stock: stockValue,
+      stock_unit: stockUnit,
+      image_url: imageUrl,
+      expiry_date: expiryFields.expiry_date,
       demand_level: demandLevel,
       price_floor: priceFloor,
     };
@@ -153,7 +189,7 @@ export async function POST(request: NextRequest) {
     // Try richest payload first, then fall back for older schemas.
     const attempts: Array<Record<string, unknown>> = [
       fullPayload,
-      (({ stock_unit: _u, ...rest }) => rest)(fullPayload),
+      withoutTransparency,
       {
         seller_id: user.id,
         name: fullPayload.name,
@@ -163,7 +199,7 @@ export async function POST(request: NextRequest) {
         discounted_price: discountedPrice,
         stock: Number.isInteger(stockValue) ? stockValue : Math.ceil(stockValue),
         image_url: fullPayload.image_url,
-        expiry_date: expiryDate,
+        expiry_date: expiryFields.expiry_date,
         demand_level: demandLevel,
         price_floor: priceFloor,
       },

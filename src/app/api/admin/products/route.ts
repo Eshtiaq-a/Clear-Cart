@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     let query = authz.supabase
       .from("products")
       .select(
-        "id, seller_id, name, category, original_price, discounted_price, stock, stock_unit, image_url, created_at, deleted_at",
+        "id, seller_id, name, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, created_at, deleted_at",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })

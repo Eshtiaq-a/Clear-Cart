@@ -1,5 +1,10 @@
-import type { Product } from "@/data/products";
-import { normalizeStockUnit } from "@/lib/stock-unit";
+import type { Product } from "../data/products.ts";
+import {
+  assessExpiryTransparency,
+  normalizeExpiryDateType,
+  normalizeProductCondition,
+} from "./expiry-transparency.ts";
+import { normalizeStockUnit } from "./stock-unit.ts";
 
 export type ProductRow = {
   id: string;
@@ -12,18 +17,15 @@ export type ProductRow = {
   stock_unit?: string | null;
   image_url: string | null;
   expiry_date?: string | null;
+  date_type?: string | null;
+  storage_instructions?: string | null;
+  product_condition?: string | null;
+  manufacturing_date?: string | null;
+  batch_code?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
   created_at?: string | null;
 };
-
-function todayKey(now = new Date()): string {
-  return [
-    now.getUTCFullYear(),
-    String(now.getUTCMonth() + 1).padStart(2, "0"),
-    String(now.getUTCDate()).padStart(2, "0"),
-  ].join("-");
-}
 
 /** Single mapper from Supabase product rows → marketplace Product. */
 export function mapProductRow(row: ProductRow, now = new Date()): Product {
@@ -31,7 +33,17 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
   const currentPrice = Number(row.discounted_price ?? row.original_price ?? 0);
   const stock = Math.max(0, Number(row.stock ?? 0));
   const stockUnit = normalizeStockUnit(row.stock_unit);
-  const expired = Boolean(row.expiry_date && row.expiry_date < todayKey(now));
+  const dateType = normalizeExpiryDateType(row.date_type);
+  const condition = normalizeProductCondition(row.product_condition);
+  const transparency = assessExpiryTransparency({
+    category: row.category,
+    expiry_date: row.expiry_date,
+    date_type: dateType,
+    storage_instructions: row.storage_instructions,
+    product_condition: condition,
+    manufacturing_date: row.manufacturing_date,
+    batch_code: row.batch_code,
+  }, now);
 
   return {
     id: row.id,
@@ -49,12 +61,18 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
     remainingStock: stock,
     stockUnit,
     stock_unit: stockUnit,
-    status: stock > 0 && !expired ? "active" : "sold-out",
+    status: stock > 0 && transparency.isPurchasable ? "active" : "sold-out",
     keywords: [],
     createdAt: row.created_at ?? new Date().toISOString(),
     expiryDate: row.expiry_date ?? undefined,
     expiry_date: row.expiry_date ?? null,
+    date_type: dateType,
+    storage_instructions: transparency.storageInstructions,
+    product_condition: condition,
+    manufacturing_date: transparency.manufacturingDate,
+    batch_code: transparency.batchCode,
     demand_level: row.demand_level ?? null,
     price_floor: row.price_floor ?? null,
+    condition: transparency.productConditionLabel ?? undefined,
   };
 }

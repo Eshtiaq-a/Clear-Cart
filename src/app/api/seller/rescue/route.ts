@@ -12,11 +12,13 @@ type ProductRow = {
   id: string;
   name: string | null;
   image_url: string | null;
+  category?: string | null;
   stock: number | null;
   stock_unit?: string | null;
   original_price: number | null;
   discounted_price: number | null;
   expiry_date?: string | null;
+  date_type?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
 };
@@ -79,11 +81,13 @@ function toRescueInput(
     id: row.id,
     name: row.name?.trim() || "Untitled product",
     image_url: row.image_url,
+    category: row.category ?? null,
     stock: asNumber(row.stock),
     stock_unit: row.stock_unit ?? "piece",
     original_price: asNumber(row.original_price),
     discounted_price: asNumber(row.discounted_price),
     expiry_date: row.expiry_date ?? null,
+    date_type: row.date_type ?? null,
     demand_level: row.demand_level ?? null,
     price_floor: row.price_floor == null ? null : asNumber(row.price_floor),
     unitsSoldWindow: unitsSold,
@@ -103,7 +107,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("products")
       .select(
-        "id, name, image_url, stock, stock_unit, original_price, discounted_price, expiry_date, demand_level, price_floor, deleted_at",
+        "id, name, image_url, category, stock, stock_unit, original_price, discounted_price, expiry_date, date_type, demand_level, price_floor, deleted_at",
       )
       .eq("seller_id", user.id)
       .is("deleted_at", null)
@@ -115,7 +119,7 @@ export async function GET() {
       const fallback = await supabase
         .from("products")
         .select(
-          "id, name, image_url, stock, original_price, discounted_price, expiry_date, demand_level, price_floor",
+          "id, name, image_url, category, stock, original_price, discounted_price, expiry_date, demand_level, price_floor",
         )
         .eq("seller_id", user.id)
         .order("created_at", { ascending: false });
