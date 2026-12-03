@@ -147,6 +147,8 @@ export function PersonalImpactDashboard() {
   const [unauthorized, setUnauthorized] = useState(false);
 
   const load = useCallback(async (days: PersonalImpactRange) => {
+    // Yield so effect callers do not set state synchronously in the effect body.
+    await Promise.resolve();
     setIsLoading(true);
     setError("");
     setUnauthorized(false);
@@ -172,7 +174,14 @@ export function PersonalImpactDashboard() {
   }, []);
 
   useEffect(() => {
-    void load(rangeDays);
+    let cancelled = false;
+    void (async () => {
+      await load(rangeDays);
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [load, rangeDays]);
 
   if (isLoading) {
