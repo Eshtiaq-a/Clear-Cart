@@ -77,7 +77,7 @@ export async function PATCH(
 
     const { data: existingProduct, error: existingProductError } = await supabase
       .from("products")
-      .select("original_price, discounted_price")
+      .select("original_price, discounted_price, price_floor")
       .eq("id", id)
       .eq("seller_id", user.id)
       .maybeSingle();
@@ -97,6 +97,18 @@ export async function PATCH(
     ) {
       return NextResponse.json({
         error: "Discounted price must be between 0 and the original price",
+      }, { status: 400 });
+    }
+
+    const priceFloor = Number(existingProduct.price_floor);
+    if (
+      update.discounted_price !== undefined
+      && Number.isFinite(priceFloor)
+      && priceFloor > 0
+      && nextDiscountedPrice < priceFloor
+    ) {
+      return NextResponse.json({
+        error: `Discounted price cannot go below your minimum price floor (৳${priceFloor})`,
       }, { status: 400 });
     }
 
