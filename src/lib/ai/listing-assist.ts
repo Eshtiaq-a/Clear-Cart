@@ -121,8 +121,8 @@ export function buildRuleBasedListingAssist(
     : `${name} — surplus clearance listing for shoppers in Dhaka.`;
 
   const closer = food
-    ? "Inspected for sale on LastCall so good products get used instead of wasted."
-    : "Listed on LastCall so surplus gadgets and stock get a second chance instead of sitting unsold.";
+    ? "Inspected for sale on Clear Cart so good products get used instead of wasted."
+    : "Listed on Clear Cart so surplus gadgets and stock get a second chance instead of sitting unsold.";
 
   const description = [opener, urgency, stockLine, priceLine, closer]
     .filter(Boolean)
@@ -190,7 +190,7 @@ export async function assistListing(input: ListingAssistInput): Promise<ListingA
     );
   }
 
-  const prompt = `LastCall clearance marketplace (Bangladesh, BDT). Return ONLY JSON:
+  const prompt = `Clear Cart clearance marketplace (Bangladesh, BDT). Return ONLY JSON:
 {"description":"2 short English sentences, product-specific","suggested_category":"one of: ${categoryNames.join(" | ")}","demand_level":"low|medium|high","listing_tips":["tip1","tip2"],"quality_flags":[]}
 For electronics do not use food-expiry wording.
 Product: name=${input.name}; category=${input.category || ""}; price=${input.original_price ?? ""}; stock=${input.stock ?? ""} ${input.stock_unit || "piece"}; expiry=${input.expiry_date || ""}; demand=${input.demand_level || ""}`;

@@ -79,7 +79,7 @@ export default function Home() {
           <p>Discover thoughtfully priced surplus and near-expiry products before they go to waste. Quality finds, fair prices, a lighter footprint.</p>
           <form className="hero-search" action="/search">
             <Icon name="search" size={20} />
-            <input name="q" placeholder="What are you looking for today?" aria-label="Search the Clear Cut marketplace" />
+            <input name="q" placeholder="What are you looking for today?" aria-label="Search the Clear Cart marketplace" />
             <button type="submit">Search</button>
           </form>
           <div className="hero-actions"><Link className="button button-primary" href="/search">Explore fresh finds <Icon name="arrow" size={17} /></Link><Link className="text-link light" href="/account/impact">See your impact <Icon name="arrow" size={16} /></Link></div>
@@ -103,7 +103,7 @@ export default function Home() {
       <FlashDeals products={flashProducts} />
       <section className="impact-section container">
         <div>
-          <Badge tone="mint"><Icon name="leaf" size={15} /> The Clear Cut impact</Badge>
+          <Badge tone="mint"><Icon name="leaf" size={15} /> The Clear Cart impact</Badge>
           <h2>Small choices.<br /><em>Real impact.</em></h2>
           <p>Every purchase keeps great products in use and helps sellers recover value. Your basket makes a difference.</p>
           <Link className="text-link" href="/account/impact">See your impact <Icon name="arrow" size={16} /></Link>

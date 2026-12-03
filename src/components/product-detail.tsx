@@ -116,7 +116,33 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   return (
     <>
       <section className="container product-detail">
-        <ProductGallery product={product} />
+        <div className="detail-media">
+          <ProductGallery product={product} />
+          <div className="detail-media-insights">
+            <VerifiedCo2Impact
+              category={product.category}
+              quantity={stockUnit === "kg" ? Math.min(quantity, maxQuantity) : quantity}
+              stockUnit={stockUnit}
+            />
+            {fairness ? (
+              <PriceFairnessPanel fairness={fairness} formatCurrency={productRepository.formatPrice} />
+            ) : (
+              <details className="pricing-explanation">
+                <summary>AI pricing reasons</summary>
+                {pricing.blocked ? (
+                  <p>{pricing.blockedReason}</p>
+                ) : (
+                  <>
+                    <small className="pricing-estimate-label">Estimate — not a guarantee</small>
+                    <ul>
+                      {pricing.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                  </>
+                )}
+              </details>
+            )}
+          </div>
+        </div>
         <div className="detail-copy">
           <Link className="back-link" href="/search">← Back to fresh finds</Link>
           <ProductBreadcrumbs product={product} />
@@ -161,29 +187,6 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
               This helps quality surplus inventory stay in use.
             </p>
           </div>
-
-          <VerifiedCo2Impact
-            category={product.category}
-            quantity={stockUnit === "kg" ? Math.min(quantity, maxQuantity) : quantity}
-            stockUnit={stockUnit}
-          />
-          {fairness ? (
-            <PriceFairnessPanel fairness={fairness} formatCurrency={productRepository.formatPrice} />
-          ) : (
-            <details className="pricing-explanation">
-              <summary>AI pricing reasons</summary>
-              {pricing.blocked ? (
-                <p>{pricing.blockedReason}</p>
-              ) : (
-                <>
-                  <small className="pricing-estimate-label">Estimate — not a guarantee</small>
-                  <ul>
-                    {pricing.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                  </ul>
-                </>
-              )}
-            </details>
-          )}
 
           {!expired && product.status !== "sold-out" && maxQuantity > 0 ? (
             <div className="purchase-row">

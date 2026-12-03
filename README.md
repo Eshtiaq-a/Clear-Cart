@@ -1,4 +1,4 @@
-<h1 align="center">Clear Cut</h1>
+<h1 align="center">Clear Cart</h1>
 
 <p align="center">
   <strong>Don't let it expire. Let it reach someone.</strong><br />
@@ -24,11 +24,11 @@
 The storefront opens on a focused first viewport: brand, one clear promise, search, and a path into the catalog.
 
 <p align="center">
-  <img src="docs/assets/clearcut-home.png" alt="Clear Cut homepage" width="100%" />
+  <img src="docs/assets/clearcut-home.png" alt="Clear Cart homepage" width="100%" />
 </p>
 
 **What shoppers see first**
-- Brand: **Clear Cut**
+- Brand: **Clear Cart**
 - Promise: rescue good surplus / near-expiry products before they go to waste
 - Search for fresh finds, plus trust signals (verified sellers, simple returns, less waste)
 - Browse categories and featured deals below the fold
@@ -40,7 +40,7 @@ The storefront opens on a focused first viewport: brand, one clear promise, sear
 Opening a product is designed for a fast, confident purchase decision — especially when expiry or limited stock matters.
 
 <p align="center">
-  <img src="docs/assets/clearcut-product.png" alt="Clear Cut product detail page" width="100%" />
+  <img src="docs/assets/clearcut-product.png" alt="Clear Cart product detail page" width="100%" />
 </p>
 
 | On the page | Why it’s there |

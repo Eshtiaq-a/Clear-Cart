@@ -44,7 +44,7 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
       ? Math.max(0, Math.round(((originalPrice - currentPrice) / originalPrice) * 100))
       : 0,
     image: row.image_url ?? "",
-    brand: "LastCall seller",
+    brand: "Clear Cart seller",
     featured: true,
     remainingStock: stock,
     stockUnit,

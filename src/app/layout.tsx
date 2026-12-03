@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Clear Cut",
+  title: "Clear Cart",
   description: "A trusted marketplace for surplus and near-expiry products.",
 };
 

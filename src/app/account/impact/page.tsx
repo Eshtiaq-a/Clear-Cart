@@ -93,7 +93,7 @@ export default function ImpactPage() {
         <div className="page-intro">
           <p className="eyebrow">Your impact</p>
           <h1>Shopping that adds up.</h1>
-          <p>Every LastCall order helps useful products stay in use.</p>
+          <p>Every Clear Cart order helps useful products stay in use.</p>
         </div>
 
         {isLoading ? (

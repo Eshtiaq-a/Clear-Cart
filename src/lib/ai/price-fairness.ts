@@ -48,7 +48,7 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
     : 0;
 
   let label: PriceFairnessResult["label"] = "fair";
-  let summary = "This discounted price aligns with LastCall's expiry-aware AI pricing curve.";
+  let summary = "This discounted price aligns with Clear Cart's expiry-aware AI pricing curve.";
   let score = 82;
 
   if (deltaPct > 18) {
@@ -88,7 +88,7 @@ export async function assessPriceFairness(input: PriceFairnessInput): Promise<Pr
     return fallback;
   }
 
-  const prompt = `You are LastCall's price-fairness checker for near-expiry clearance in Bangladesh (BDT).
+  const prompt = `You are Clear Cart's price-fairness checker for near-expiry clearance in Bangladesh (BDT).
 Return ONLY JSON with keys: score (0-100 number), label ("fair"|"good-deal"|"aggressive"|"too-high"|"blocked"), summary (1 sentence), reasons (array of short strings).
 Compare the listed discounted price to an expiry-aware fair price.
 

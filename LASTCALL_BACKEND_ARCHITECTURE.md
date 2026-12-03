@@ -1,7 +1,7 @@
-# LastCall Backend Architecture
+# Clear Cart Backend Architecture
 
 **Document status:** Proposed architecture for Phase 3.0  
-**Project:** Clear Cut / LastCall discounted-products marketplace  
+**Project:** Clear Cart / Clear Cart discounted-products marketplace  
 **Frontend:** Next.js 16.4.6, React 19.3.0, TypeScript  
 **Document date:** 2026-11-20  
 **Scope:** Architecture and implementation planning only
