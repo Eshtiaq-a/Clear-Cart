@@ -4,6 +4,13 @@ export const MIN_PASSWORD_LENGTH = 6;
 
 export const RECOVERY_REQUEST_COOLDOWN_MS = 60_000;
 
+/**
+ * Public customer-facing production origin.
+ * Never send password-recovery emails to the default Vercel project hostname
+ * (e.g. clear-cart-*.vercel.app) — those deployments are often SSO-protected.
+ */
+export const PUBLIC_PRODUCTION_ORIGIN = "https://clear-cut-seven.vercel.app";
+
 export const GENERIC_RECOVERY_SENT_MESSAGE =
   "If an account exists with this email address, you'll receive a password reset link shortly. Please check your inbox.";
 
@@ -11,6 +18,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Fixed in-app destinations allowed after auth callback. */
 const ALLOWED_AUTH_NEXT_PATHS = new Set(["/reset-password", "/login", "/"]);
+
+type EnvLike = {
+  NEXT_PUBLIC_SITE_URL?: string | undefined;
+  [key: string]: string | undefined;
+};
 
 export function isValidEmailFormat(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
@@ -20,51 +32,76 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/**
- * Public site origin for recovery redirects.
- * Prefer NEXT_PUBLIC_SITE_URL in production; fall back to window / localhost for local.
- */
-type EnvLike = {
-  NEXT_PUBLIC_SITE_URL?: string | undefined;
-  [key: string]: string | undefined;
-};
-
-export function getSiteOrigin(env: EnvLike = process.env): string {
-  const configured = env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-  if (configured) {
-    try {
-      const url = new URL(configured);
-      if (url.protocol === "http:" || url.protocol === "https:") {
-        return url.origin;
-      }
-    } catch {
-      // fall through
-    }
+function tryParseOrigin(value: string | undefined | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.origin;
+  } catch {
+    return null;
   }
-  return "http://localhost:3000";
 }
 
-/** Browser-only origin when env is unset (dev). */
+function isLocalhostOrigin(origin: string): boolean {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Default Vercel project / preview hosts are often behind Deployment Protection.
+ * Password reset emails must never land there — customers cannot complete SSO.
+ */
+export function isProtectedVercelDeploymentHost(originOrUrl: string): boolean {
+  try {
+    const { hostname } = new URL(originOrUrl);
+    if (!hostname.endsWith(".vercel.app")) return false;
+    // Allow the public production alias used by Clear Cart.
+    if (hostname === "clear-cut-seven.vercel.app") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Canonical origin for recovery email redirectTo.
+ * Prefer NEXT_PUBLIC_SITE_URL when it points at a public host; otherwise the
+ * known production origin. Localhost stays localhost for development.
+ */
+export function getSiteOrigin(env: EnvLike = process.env): string {
+  const configured = tryParseOrigin(env.NEXT_PUBLIC_SITE_URL);
+  if (configured) {
+    if (isLocalhostOrigin(configured)) return configured;
+    if (!isProtectedVercelDeploymentHost(configured)) return configured;
+  }
+  return PUBLIC_PRODUCTION_ORIGIN;
+}
+
+/**
+ * Resolve the origin used when requesting a password-recovery email.
+ * Never use a protected Vercel project hostname from window.location.
+ */
 export function resolveBrowserSiteOrigin(
   env: EnvLike = process.env,
   locationOrigin?: string,
 ): string {
-  const configured = env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-  if (configured) {
-    try {
-      return new URL(configured).origin;
-    } catch {
-      // fall through
-    }
+  const configured = tryParseOrigin(env.NEXT_PUBLIC_SITE_URL);
+  if (configured && !isProtectedVercelDeploymentHost(configured)) {
+    return configured;
   }
-  if (locationOrigin) {
-    try {
-      return new URL(locationOrigin).origin;
-    } catch {
-      // fall through
-    }
+
+  const browser = tryParseOrigin(locationOrigin);
+  if (browser) {
+    if (isLocalhostOrigin(browser)) return browser;
+    if (!isProtectedVercelDeploymentHost(browser)) return browser;
   }
-  return getSiteOrigin(env);
+
+  return PUBLIC_PRODUCTION_ORIGIN;
 }
 
 /**
@@ -72,7 +109,10 @@ export function resolveBrowserSiteOrigin(
  * Always lands on /auth/callback then /reset-password — never user-controlled.
  */
 export function buildPasswordRecoveryRedirectTo(origin: string): string {
-  const base = origin.replace(/\/$/, "");
+  const safeOrigin = isProtectedVercelDeploymentHost(origin)
+    ? PUBLIC_PRODUCTION_ORIGIN
+    : origin.replace(/\/$/, "");
+  const base = safeOrigin.replace(/\/$/, "");
   return `${base}/auth/callback?next=${encodeURIComponent("/reset-password")}`;
 }
 

@@ -161,21 +161,23 @@ The following must be completed manually in the Supabase dashboard or deployment
 
 1. Confirm Auth email/password settings.
 2. Configure permitted authentication redirect URLs for password recovery:
-   - Site URL: production origin (example `https://clear-cut-seven.vercel.app`)
+   - Site URL: **must** be the public customer origin `https://clear-cut-seven.vercel.app`
+     - Do **not** use `https://clear-cart-*.vercel.app` (Vercel Deployment Protection / SSO blocks customers)
    - Additional Redirect URLs must include:
      - `http://localhost:3000/auth/callback`
      - `https://clear-cut-seven.vercel.app/auth/callback`
-     - (optional direct) `.../reset-password`
+     - (optional direct) `https://clear-cut-seven.vercel.app/reset-password`
 3. Configure email templates and sender settings (password recovery template):
    - Subject suggestion: `Reset your Clear Cart password`
    - Keep Supabase’s secure `{{ .ConfirmationURL }}` link — do not invent custom tokens
    - Prefer custom SMTP for production delivery reliability
-4. Set app env `NEXT_PUBLIC_SITE_URL` to the production origin so recovery emails use the correct `redirectTo`.
-5. Create or assign verified seller ownership only after real auth users exist.
-6. Verify RLS policy behavior with test users.
-7. Configure database backups and point-in-time recovery.
-8. Configure environment secrets for deployments.
-9. Add the service-role key only to server-only deployment secret storage if it becomes necessary in later phases.
+4. Set app env `NEXT_PUBLIC_SITE_URL=https://clear-cut-seven.vercel.app` in Vercel (Production + Preview) so recovery emails never use a protected project hostname.
+5. Vercel Deployment Protection: keep Standard Protection off for the **public** production domain, or customers cannot open reset links. The default `*.vercel.app` project URL may remain protected — that is fine as long as recovery redirects use `clear-cut-seven.vercel.app`.
+6. Create or assign verified seller ownership only after real auth users exist.
+7. Verify RLS policy behavior with test users.
+8. Configure database backups and point-in-time recovery.
+9. Configure environment secrets for deployments.
+10. Add the service-role key only to server-only deployment secret storage if it becomes necessary in later phases.
 
 ## 10. Live verification limitation
 

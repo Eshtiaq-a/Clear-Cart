@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   GENERIC_RECOVERY_SENT_MESSAGE,
+  PUBLIC_PRODUCTION_ORIGIN,
   buildPasswordRecoveryRedirectTo,
   canRequestRecovery,
   getSiteOrigin,
+  isProtectedVercelDeploymentHost,
   isValidEmailFormat,
   mapRecoveryLinkError,
   normalizeEmail,
@@ -37,15 +39,40 @@ describe("auth recovery helpers", () => {
     assert.equal(safeAuthNextPath(null), "/reset-password");
   });
 
-  it("resolves site origin from env or localhost fallback", () => {
+  it("resolves site origin from env or public production fallback", () => {
     assert.equal(
       getSiteOrigin({ NEXT_PUBLIC_SITE_URL: "https://clear-cut-seven.vercel.app/" }),
       "https://clear-cut-seven.vercel.app",
     );
-    assert.equal(getSiteOrigin({}), "http://localhost:3000");
+    assert.equal(getSiteOrigin({}), PUBLIC_PRODUCTION_ORIGIN);
     assert.equal(
       resolveBrowserSiteOrigin({}, "http://localhost:3000"),
       "http://localhost:3000",
+    );
+  });
+
+  it("never uses protected Vercel project hosts for recovery redirects", () => {
+    const protectedHost = "https://clear-cart-eshtiaq-as-projects.vercel.app";
+    assert.equal(isProtectedVercelDeploymentHost(protectedHost), true);
+    assert.equal(isProtectedVercelDeploymentHost(PUBLIC_PRODUCTION_ORIGIN), false);
+    assert.equal(
+      resolveBrowserSiteOrigin({}, protectedHost),
+      PUBLIC_PRODUCTION_ORIGIN,
+    );
+    assert.equal(
+      resolveBrowserSiteOrigin(
+        { NEXT_PUBLIC_SITE_URL: protectedHost },
+        "http://localhost:3000",
+      ),
+      "http://localhost:3000",
+    );
+    assert.equal(
+      buildPasswordRecoveryRedirectTo(protectedHost),
+      `${PUBLIC_PRODUCTION_ORIGIN}/auth/callback?next=%2Freset-password`,
+    );
+    assert.equal(
+      getSiteOrigin({ NEXT_PUBLIC_SITE_URL: protectedHost }),
+      PUBLIC_PRODUCTION_ORIGIN,
     );
   });
 
