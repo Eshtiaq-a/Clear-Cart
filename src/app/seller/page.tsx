@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 };
 
 export const instant = false;
-export const dynamic = "force-dynamic";
 
 export default async function SellerPage() {
   const supabase = await createSupabaseServerClient();
