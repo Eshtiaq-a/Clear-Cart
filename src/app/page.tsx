@@ -16,12 +16,11 @@ import {
   FeaturedProductsSkeleton,
 } from "@/components/featured-products";
 import {
-  computeCatalogImpact,
-  formatCo2eKg,
-  formatImpactMoney,
-  formatWasteKg,
-} from "@/lib/impact";
+  HomeImpactStats,
+  HomeImpactStatsSkeleton,
+} from "@/components/home-impact-stats";
 import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
+import { getPlatformImpactSummary } from "@/lib/platform-impact";
 
 async function HomeCatalogSections() {
   // Request-time catalog: avoid baking products into a static prerender.
@@ -33,7 +32,6 @@ async function HomeCatalogSections() {
   try {
     const catalog = await getPublicCatalog();
     products = catalog.products.filter((product) => isPublicCatalogProduct(product));
-    // Soft fallback notices stay in server logs; only hard-empty failures surface as errors.
     if (products.length === 0 && catalog.error) {
       hardError = "Unable to load featured products right now.";
     }
@@ -45,15 +43,6 @@ async function HomeCatalogSections() {
 
   const featuredProducts = products.slice(0, 4);
   const flashProducts = products;
-  const catalogImpact = computeCatalogImpact(
-    products.map((product) => ({
-      remainingStock: product.remainingStock,
-      originalPrice: product.originalPrice,
-      currentPrice: product.currentPrice,
-      category: product.category,
-      expiryDate: product.expiry_date ?? product.expiryDate ?? null,
-    })),
-  );
 
   return (
     <>
@@ -69,45 +58,43 @@ async function HomeCatalogSections() {
         />
       </section>
       <FlashDeals products={flashProducts} />
-      <section className="impact-section container">
-        <div>
-          <Badge tone="mint">
-            <Icon name="leaf" size={15} /> The Clear Cart impact
-          </Badge>
-          <h2>
-            Small choices.
-            <br />
-            <em>Real impact.</em>
-          </h2>
-          <p>
-            Every purchase keeps great products in use and helps sellers recover value. Your basket
-            makes a difference.
-          </p>
-          <Link className="text-link" href="/account/impact">
-            See your impact <Icon name="arrow" size={16} />
-          </Link>
-        </div>
-        <div className="impact-stats">
-          <div>
-            <strong>{catalogImpact.itemsRescued.toLocaleString("en-BD")}</strong>
-            <span>units listed to rescue</span>
-          </div>
-          <div>
-            <strong>{formatImpactMoney(catalogImpact.moneySaved)}</strong>
-            <span>potential shopper savings</span>
-          </div>
-          <div>
-            <strong>{formatWasteKg(catalogImpact.wasteKg)}</strong>
-            <span>near-expiry waste at stake</span>
-          </div>
-          <div>
-            <strong>{formatCo2eKg(catalogImpact.co2eKg)}</strong>
-            <span>FAO-verified CO₂e at stake</span>
-          </div>
-        </div>
-      </section>
-      <SellerCta />
     </>
+  );
+}
+
+async function HomeImpactSection() {
+  await connection();
+
+  const impact = await getPlatformImpactSummary();
+
+  return (
+    <section className="impact-section container">
+      <div>
+        <Badge tone="mint">
+          <Icon name="leaf" size={15} /> The Clear Cart impact
+        </Badge>
+        <h2>
+          Small choices.
+          <br />
+          <em>Real impact.</em>
+        </h2>
+        <p>
+          Every completed purchase keeps useful products in circulation and helps shoppers save
+          versus original prices.
+        </p>
+        <Link className="text-link" href="/account/impact">
+          See your impact <Icon name="arrow" size={16} />
+        </Link>
+      </div>
+      <HomeImpactStats
+        initial={{
+          ...impact.summary,
+          source: impact.source,
+          hasCompletedOrders: impact.hasCompletedOrders,
+          error: impact.error ?? null,
+        }}
+      />
+    </section>
   );
 }
 
@@ -189,6 +176,30 @@ export default function Home() {
       >
         <HomeCatalogSections />
       </Suspense>
+      <Suspense
+        fallback={
+          <section className="impact-section container">
+            <div>
+              <Badge tone="mint">
+                <Icon name="leaf" size={15} /> The Clear Cart impact
+              </Badge>
+              <h2>
+                Small choices.
+                <br />
+                <em>Real impact.</em>
+              </h2>
+              <p>
+                Every completed purchase keeps useful products in circulation and helps shoppers save
+                versus original prices.
+              </p>
+            </div>
+            <HomeImpactStatsSkeleton />
+          </section>
+        }
+      >
+        <HomeImpactSection />
+      </Suspense>
+      <SellerCta />
       <SiteFooter />
     </main>
   );

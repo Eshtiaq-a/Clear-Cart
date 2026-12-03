@@ -89,6 +89,46 @@ export function estimateProductImpact(input: {
   };
 }
 
+/** Order statuses that represent completed marketplace purchases (COD). */
+export const COMPLETED_ORDER_STATUSES = ["confirmed", "delivered"] as const;
+
+export type CompletedOrderStatus = (typeof COMPLETED_ORDER_STATUSES)[number];
+
+export function isCompletedOrderStatus(status: unknown): status is CompletedOrderStatus {
+  return status === "confirmed" || status === "delivered";
+}
+
+/** Statuses that must never contribute to public impact totals. */
+export function isExcludedOrderStatus(status: unknown): boolean {
+  const value = String(status || "").toLowerCase();
+  return (
+    value === "cancelled"
+    || value === "canceled"
+    || value === "refunded"
+    || value === "partially_refunded"
+    || value === "pending"
+    || value === "pending_payment"
+    || value === "failed"
+  );
+}
+
+/**
+ * Savings only when a real original price exceeds the paid unit price.
+ * Missing, zero, or invalid originals contribute 0 savings (units may still count).
+ */
+export function lineItemSavingsBdt(input: {
+  quantity: number;
+  price: number;
+  originalPrice?: number | null;
+}): number {
+  const quantity = Math.max(0, Number(input.quantity) || 0);
+  const paid = Number(input.price);
+  const original = Number(input.originalPrice);
+  if (!(quantity > 0) || !Number.isFinite(paid) || paid < 0) return 0;
+  if (!Number.isFinite(original) || original <= paid || original <= 0) return 0;
+  return (original - paid) * quantity;
+}
+
 export function computeOrderImpact(
   items: readonly ImpactOrderItem[],
   orderCount = 0,
@@ -101,10 +141,13 @@ export function computeOrderImpact(
   for (const item of items) {
     const quantity = Math.max(0, Number(item.quantity) || 0);
     const paid = Math.max(0, Number(item.price) || 0);
-    const original = Math.max(paid, Number(item.originalPrice) || paid);
     const lineWaste = wasteKgForQuantity(quantity, item.category, item.stockUnit);
     itemsRescued += quantity;
-    moneySaved += Math.max(0, original - paid) * quantity;
+    moneySaved += lineItemSavingsBdt({
+      quantity,
+      price: paid,
+      originalPrice: item.originalPrice,
+    });
     wasteKg += lineWaste;
     if (isFoodWasteCategory(item.category)) {
       foodWasteKg += lineWaste;
@@ -118,6 +161,54 @@ export function computeOrderImpact(
     co2eKg: co2eFromFoodWasteKg(foodWasteKg),
     orderCount,
   };
+}
+
+export type PlatformImpactOrder = {
+  status?: string | null;
+  order_items?: Array<{
+    quantity?: number | null;
+    price?: number | null;
+    original_price?: number | null;
+    products?: {
+      category?: string | null;
+      stock_unit?: string | null;
+      original_price?: number | null;
+    } | Array<{
+      category?: string | null;
+      stock_unit?: string | null;
+      original_price?: number | null;
+    }> | null;
+  }> | null;
+};
+
+/**
+ * Platform homepage impact from completed orders only.
+ * Pending, cancelled, refunded, and failed orders are excluded.
+ */
+export function computePlatformImpactFromOrders(
+  orders: readonly PlatformImpactOrder[],
+): ImpactSummary {
+  const completed = orders.filter((order) => isCompletedOrderStatus(order.status));
+  const items: ImpactOrderItem[] = [];
+
+  for (const order of completed) {
+    const rows = Array.isArray(order.order_items) ? order.order_items : [];
+    for (const row of rows) {
+      const product = Array.isArray(row.products) ? row.products[0] : row.products;
+      const stockUnit = product?.stock_unit === "kg" ? "kg" : "piece";
+      const paid = Number(row.price) || 0;
+      const originalRaw = row.original_price ?? product?.original_price ?? null;
+      items.push({
+        quantity: Number(row.quantity) || 0,
+        price: paid,
+        originalPrice: originalRaw == null ? null : Number(originalRaw),
+        category: product?.category ?? null,
+        stockUnit,
+      });
+    }
+  }
+
+  return computeOrderImpact(items, completed.length);
 }
 
 export type CatalogImpactInput = {

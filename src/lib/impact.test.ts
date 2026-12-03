@@ -6,6 +6,7 @@ import {
   computeOrderImpact,
   estimateProductImpact,
   FAO_FOOD_WASTE_CO2E_PER_KG,
+  lineItemSavingsBdt,
 } from "./impact.ts";
 
 describe("impact helpers", () => {
@@ -20,6 +21,16 @@ describe("impact helpers", () => {
     // Only food lines use FAO CO₂e: 2 * 0.5kg * 2.5 = 2.5
     assert.equal(summary.co2eKg, 2.5);
     assert.equal(summary.orderCount, 1);
+  });
+
+  it("does not invent savings from missing or invalid original prices", () => {
+    const summary = computeOrderImpact([
+      { quantity: 2, price: 100, originalPrice: null, category: "Groceries & Food" },
+      { quantity: 1, price: 50, originalPrice: 40, category: "Groceries & Food" },
+    ], 1);
+    assert.equal(summary.itemsRescued, 3);
+    assert.equal(summary.moneySaved, 0);
+    assert.equal(lineItemSavingsBdt({ quantity: 3, price: 20, originalPrice: 0 }), 0);
   });
 
   it("computes catalog pulse from listed stock", () => {
