@@ -141,6 +141,7 @@ input:focus-visible {
 .auth-forgot-link { display: flex; justify-content: flex-end; margin: -6px 0 0; }
 .auth-forgot-link a { color: var(--forest); font-size: 12px; font-weight: 700; text-decoration: none; }
 .auth-forgot-link a:hover { text-decoration: underline; }
+.auth-card a.auth-submit { display: inline-flex; text-decoration: none; }
 .auth-password-field { position: relative; }
 .auth-password-field input { padding-right: 72px; width: 100%; }
 .auth-password-toggle { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 700; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }

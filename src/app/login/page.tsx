@@ -61,24 +61,27 @@ export default function LoginPage() {
               autoComplete="email"
             />
           </label>
-          <label>
-            Password
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-            />
-          </label>
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="button button-secondary auth-submit" disabled={isSubmitting} type="submit">
-            {isSubmitting ? "Logging in..." : "Log in"}
-          </button>
-        </form>
-        <p className="auth-switch">
-          New to Clear Cart? <Link href="/signup">Create an account</Link>
+        <label>
+          Password
+          <input
+            required
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </label>
+        <p className="auth-forgot-link">
+          <Link href="/forgot-password">Forgot password?</Link>
         </p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button className="button button-secondary auth-submit" disabled={isSubmitting} type="submit">
+          {isSubmitting ? "Logging in..." : "Log in"}
+        </button>
+      </form>
+      <p className="auth-switch">
+        Don&apos;t have an account? <Link href="/signup">Create a new account</Link>
+      </p>
       </section>
     </main>
   );

@@ -160,13 +160,22 @@ Existing Unsplash URLs remain external seed references in `product_images.storag
 The following must be completed manually in the Supabase dashboard or deployment platform:
 
 1. Confirm Auth email/password settings.
-2. Configure permitted authentication redirect URLs later in Phase 3.2.
-3. Configure email templates and sender settings later in Phase 3.2.
-4. Create or assign verified seller ownership only after real auth users exist.
-5. Verify RLS policy behavior with test users.
-6. Configure database backups and point-in-time recovery.
-7. Configure environment secrets for deployments.
-8. Add the service-role key only to server-only deployment secret storage if it becomes necessary in later phases.
+2. Configure permitted authentication redirect URLs for password recovery:
+   - Site URL: production origin (example `https://clear-cut-seven.vercel.app`)
+   - Additional Redirect URLs must include:
+     - `http://localhost:3000/auth/callback`
+     - `https://clear-cut-seven.vercel.app/auth/callback`
+     - (optional direct) `.../reset-password`
+3. Configure email templates and sender settings (password recovery template):
+   - Subject suggestion: `Reset your Clear Cart password`
+   - Keep Supabase’s secure `{{ .ConfirmationURL }}` link — do not invent custom tokens
+   - Prefer custom SMTP for production delivery reliability
+4. Set app env `NEXT_PUBLIC_SITE_URL` to the production origin so recovery emails use the correct `redirectTo`.
+5. Create or assign verified seller ownership only after real auth users exist.
+6. Verify RLS policy behavior with test users.
+7. Configure database backups and point-in-time recovery.
+8. Configure environment secrets for deployments.
+9. Add the service-role key only to server-only deployment secret storage if it becomes necessary in later phases.
 
 ## 10. Live verification limitation
 
