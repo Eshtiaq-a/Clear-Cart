@@ -15,12 +15,15 @@ import { VerifiedCo2Impact } from "@/components/verified-co2-impact";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
+  const router = useRouter();
   const [imageFailed, setImageFailed] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isBuying, setIsBuying] = useState(false);
   const [added, setAdded] = useState(false);
   const { addItem, cartError } = useCart();
   const discountPercentage = productRepository.calculateDiscountPercentage(product);
   const [saved, setSaved] = useState(() => getWishlist().includes(product.id));
+  const unavailable = product.status === "sold-out" || product.remainingStock <= 0;
   useEffect(() => {
     const syncWishlist = () => setSaved(getWishlist().includes(product.id));
     window.addEventListener("lastcall-wishlist-updated", syncWishlist);
@@ -41,13 +44,29 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
   }
 
   async function handleAddToCart() {
-    if (isAdding || product.status === "sold-out" || product.remainingStock <= 0) return;
+    if (isAdding || isBuying || unavailable) return;
     setIsAdding(true);
-    if (await addItem(product, 1)) {
+    const result = await addItem(product, 1);
+    if (result.ok) {
       setAdded(true);
       window.setTimeout(() => setAdded(false), 1800);
     }
     window.setTimeout(() => setIsAdding(false), 350);
+  }
+
+  async function handleBuyNow() {
+    if (isAdding || isBuying || unavailable) return;
+    setIsBuying(true);
+    const result = await addItem(product, 1);
+    if (result.ok) {
+      router.push("/checkout");
+      return;
+    }
+    setIsBuying(false);
+    if (!result.ok && result.unauthorized) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      router.push(`/login?next=${next}`);
+    }
   }
   const stockUnit = normalizeStockUnit(product.stock_unit ?? product.stockUnit);
   const stockLabel = formatStockAvailability(
@@ -100,10 +119,25 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
           stockUnit={stockUnit}
           compact
         />
-        <button className="card-add-button" type="button" onClick={handleAddToCart} disabled={isAdding || product.status === "sold-out" || product.remainingStock <= 0}>
-          <Icon name="bag" size={16} />
-          {added ? "Added" : product.status === "sold-out" ? "Sold out" : "Add to cart"}
-        </button>
+        <div className="card-purchase-actions">
+          <button
+            className="card-add-button"
+            type="button"
+            onClick={handleAddToCart}
+            disabled={isAdding || isBuying || unavailable}
+          >
+            <Icon name="bag" size={16} />
+            {added ? "Added" : unavailable ? "Sold out" : "Add to cart"}
+          </button>
+          <button
+            className="card-buy-now-button"
+            type="button"
+            onClick={() => void handleBuyNow()}
+            disabled={isAdding || isBuying || unavailable}
+          >
+            {isBuying ? "Going to checkout…" : "Buy now"}
+          </button>
+        </div>
         {cartError && <p className="auth-error" role="alert">{cartError}</p>}
       </div>
     </Card>
