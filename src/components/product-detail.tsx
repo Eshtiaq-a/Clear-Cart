@@ -192,7 +192,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
           <div className="detail-price">
             <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
             {product.originalPrice > product.currentPrice ? (
-              <span>{productRepository.formatPrice(product.originalPrice)}</span>
+              <span className="original-price">{productRepository.formatPrice(product.originalPrice)}</span>
             ) : null}
             {discountPercentage > 0 ? <Badge tone="coral">{discountPercentage}% off</Badge> : null}
             {savings > 0 ? <Badge tone="mint">Save {productRepository.formatPrice(savings)}</Badge> : null}

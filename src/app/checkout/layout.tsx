@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+export const instant = false;
+
 export const metadata: Metadata = {
-  title: "Demo checkout | Clear Cart",
+  title: "Checkout | Clear Cart",
   robots: { index: false, follow: false },
 };
 
