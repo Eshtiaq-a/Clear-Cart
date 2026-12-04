@@ -17,7 +17,14 @@ export async function POST() {
       if (/unauthorized/i.test(message)) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
-      return NextResponse.json({ error: message }, { status: 400 });
+      // Surface known business errors; hide unexpected DB internals.
+      const safe =
+        /cart is empty|no longer available|left in stock|expires before|cannot be ordered/i.test(
+          message,
+        )
+          ? message
+          : "Unable to place order";
+      return NextResponse.json({ error: safe }, { status: 400 });
     }
 
     if (!orderId) {

@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAuthenticated } from "@/lib/authz";
+
+const MAX_CART_LINE_QUANTITY = 100;
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireAuthenticated();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await authz.supabase
       .from("cart_items")
       .select(`
         id,
@@ -31,7 +32,7 @@ export async function GET() {
           created_at
         )
       `)
-      .eq("user_id", user.id);
+      .eq("user_id", authz.user.id);
 
     if (error) {
       console.error("Cart fetch error:", error);
@@ -47,41 +48,61 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authz = await requireAuthenticated();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    const body = await request.json();
-    const productId = typeof body.product_id === "string" ? body.product_id : "";
-    const quantity = Number(body.quantity);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    const productId = typeof (body as { product_id?: unknown }).product_id === "string"
+      ? (body as { product_id: string }).product_id.trim()
+      : "";
+    const quantity = Number((body as { quantity?: unknown }).quantity);
 
     if (!productId || !Number.isInteger(quantity) || quantity < 1) {
       return NextResponse.json({ error: "Valid product_id and quantity are required" }, { status: 400 });
     }
+    if (quantity > MAX_CART_LINE_QUANTITY) {
+      return NextResponse.json({ error: "Quantity is too large" }, { status: 400 });
+    }
 
-    const { data: product, error: productError } = await supabase
+    let product: { id: string; stock: number | string; deleted_at?: string | null } | null = null;
+    const withDeleted = await authz.supabase
       .from("products")
-      .select("id, stock")
+      .select("id, stock, deleted_at")
       .eq("id", productId)
       .maybeSingle();
 
-    if (productError) {
-      console.error("Cart product lookup error:", productError);
-      return NextResponse.json({ error: "Unable to add cart item" }, { status: 500 });
+    if (withDeleted.error) {
+      const legacy = await authz.supabase
+        .from("products")
+        .select("id, stock")
+        .eq("id", productId)
+        .maybeSingle();
+      if (legacy.error) {
+        console.error("Cart product lookup error:", legacy.error);
+        return NextResponse.json({ error: "Unable to add cart item" }, { status: 500 });
+      }
+      product = legacy.data;
+    } else {
+      product = withDeleted.data;
     }
-    if (!product) {
+
+    if (!product || product.deleted_at) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
     if (Number(product.stock) < quantity) {
       return NextResponse.json({ error: "Requested quantity exceeds available stock" }, { status: 400 });
     }
 
-    const { data: existing } = await supabase
+    const { data: existing } = await authz.supabase
       .from("cart_items")
       .select("id, quantity")
-      .eq("user_id", user.id)
+      .eq("user_id", authz.user.id)
       .eq("product_id", productId)
       .maybeSingle();
 
@@ -89,21 +110,21 @@ export async function POST(request: NextRequest) {
       ? Number(existing.quantity) + quantity
       : quantity;
 
-    if (nextQuantity > Number(product.stock)) {
+    if (nextQuantity > Number(product.stock) || nextQuantity > MAX_CART_LINE_QUANTITY) {
       return NextResponse.json({ error: "Requested quantity exceeds available stock" }, { status: 400 });
     }
 
     const { data, error } = existing
-      ? await supabase
+      ? await authz.supabase
           .from("cart_items")
           .update({ quantity: nextQuantity })
           .eq("id", existing.id)
-          .eq("user_id", user.id)
+          .eq("user_id", authz.user.id)
           .select("id, product_id, quantity")
           .single()
-      : await supabase
+      : await authz.supabase
           .from("cart_items")
-          .insert({ user_id: user.id, product_id: productId, quantity })
+          .insert({ user_id: authz.user.id, product_id: productId, quantity })
           .select("id, product_id, quantity")
           .single();
 
