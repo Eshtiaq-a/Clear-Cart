@@ -22,15 +22,24 @@ export default async function OrdersPage() {
   return (
     <MarketplaceShell>
       <section className="container page-section narrow-page">
+        <nav className="breadcrumb-row" aria-label="Breadcrumb">
+          <Link href="/account">Account</Link>
+          <span aria-hidden="true">/</span>
+          <span>Orders</span>
+        </nav>
         <div className="page-intro">
           <p className="eyebrow">Account</p>
           <h1>Your orders</h1>
-          <p>Everything you have ordered from Clear Cart.</p>
+          <p>Cash-on-delivery purchases from Clear Cart, newest first.</p>
         </div>
         {error ? (
           <div className="empty-state" role="alert"><strong>Unable to load orders</strong><span>Please try again.</span></div>
         ) : !orders.length ? (
-          <div className="empty-state"><strong>No orders yet</strong><span>Browse fresh finds and place your first order.</span><Link className="button button-primary" href="/search">Browse products</Link></div>
+          <div className="empty-state">
+            <strong>No orders yet</strong>
+            <span>When you place a cash-on-delivery order, it will appear here.</span>
+            <Link className="button button-primary" href="/search">Browse products</Link>
+          </div>
         ) : (
           <div className="order-history">
             {orders.map((order) => {
@@ -67,7 +76,7 @@ export default async function OrdersPage() {
                       );
                     })}
                   </div>
-                  <Link className="text-link" href={`/orders/${order.id}`}>View order →</Link>
+                  <Link className="text-link" href={`/orders/${order.id}`}>View order details</Link>
                 </article>
               );
             })}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getWishlist, setWishlist } from "@/lib/demo-commerce";
 import type { Product } from "@/data/products";
@@ -94,15 +95,21 @@ export function WishlistContents() {
   }
 
   if (isLoading) {
-    return <div className="empty-state"><strong>Loading wishlist...</strong></div>;
+    return <div className="empty-state"><strong>Loading saved products…</strong></div>;
   }
 
   if (error) {
-    return <div className="empty-state" role="alert"><strong>Wishlist unavailable</strong><span>{error}</span></div>;
+    return <div className="empty-state" role="alert"><strong>Saved products unavailable</strong><span>{error}</span></div>;
   }
 
   if (!products.length) {
-    return <div className="empty-state"><strong>No saved products yet</strong><span>Open a product and save it for later.</span></div>;
+    return (
+      <div className="empty-state">
+        <strong>No saved products yet</strong>
+        <span>Tap the heart on a product card to save it here.</span>
+        <Link className="button button-primary" href="/search">Browse products</Link>
+      </div>
+    );
   }
 
   return (

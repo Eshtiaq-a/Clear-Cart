@@ -604,11 +604,11 @@ export function SellerWorkspace({
   return (
     <section className="container page-section">
       <div className="page-intro">
-        <p className="eyebrow">Seller workspace</p>
-        <h1>Manage your products</h1>
+        <p className="eyebrow">Seller hub</p>
+        <h1>Listings & orders</h1>
         <p>
-          See which stock is at risk of going unsold before expiry — then use the{" "}
-          <a href="#smart-rescue">Smart Rescue Engine</a> to review and apply discounts.
+          Manage inventory, expiry details, and pricing. Use the{" "}
+          <a href="#smart-rescue">Smart Rescue Engine</a> when stock is at risk of expiring unsold.
         </p>
       </div>
 
@@ -642,12 +642,12 @@ export function SellerWorkspace({
 
           <SellerAnalyticsPanel />
 
-          <h2 className="seller-form-heading" id="ai-listing-workflow">AI-assisted product listing</h2>
-          <aside className="seller-guide" aria-label="AI listing guide">
-            <strong>Unified seller workflow</strong>
+          <h2 className="seller-form-heading" id="ai-listing-workflow">Create a listing</h2>
+          <aside className="seller-guide" aria-label="Listing guide">
+            <strong>Suggested steps</strong>
             <p>
-              Upload a photo, enter basics, then use the existing AI description and pricing tools.
-              Add Expiry Transparency fields, review the checklist, preview, and publish through the same create API.
+              Add a photo and product basics, optionally generate a description or price suggestion,
+              fill expiry transparency fields from the package label, then publish.
             </p>
             <p className="seller-ai-status">
               Gemini status:{" "}

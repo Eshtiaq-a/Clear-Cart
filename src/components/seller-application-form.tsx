@@ -122,10 +122,10 @@ export function SellerApplicationPanel({
         </div>
       )}
       <div className="page-intro">
-        <p className="eyebrow">Sell with us</p>
-        <h1>Apply to become a seller</h1>
+        <p className="eyebrow">Sellers</p>
+        <h1>Apply to sell surplus food</h1>
         <p>
-          Anyone can apply. An admin reviews your shop details before seller dashboard access is granted.
+          Tell us about your shop. An admin reviews each application before listing access is granted.
         </p>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}

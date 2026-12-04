@@ -74,9 +74,9 @@ export default function SignupPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <p className="eyebrow">Join Clear Cart</p>
-        <h1>Create your account</h1>
-        <p className="auth-description">Save more good products from going to waste.</p>
+        <p className="eyebrow">Account</p>
+        <h1>Create an account</h1>
+        <p className="auth-description">Shop surplus food deals or apply to sell from one account.</p>
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
             Full name

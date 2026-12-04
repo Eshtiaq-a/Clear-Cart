@@ -48,9 +48,9 @@ function LoginForm() {
 
   return (
     <>
-      <p className="eyebrow">Welcome back</p>
-      <h1>Log in to Clear Cart</h1>
-      <p className="auth-description">Pick up where you left off.</p>
+      <p className="eyebrow">Account</p>
+      <h1>Log in</h1>
+      <p className="auth-description">Access your cart, orders, and seller tools.</p>
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>
           Email

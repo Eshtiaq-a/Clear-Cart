@@ -32,13 +32,36 @@ export default async function AccountPage() {
     ? (profile as { account_status?: string }).account_status
     : "active") || "active";
   const isRestricted = accountStatus === "suspended" || accountStatus === "banned";
+  const isSuperAdmin = ("admin_role" in (profile || {})
+    && (profile as { admin_role?: string | null }).admin_role === "super_admin");
+
+  const links = [
+    { href: "/account/orders", title: "Orders", description: "Track past and current purchases" },
+    { href: "/wishlist", title: "Saved products", description: "Items you bookmarked while browsing" },
+    { href: "/cart", title: "Cart", description: "Review items ready for checkout" },
+    { href: "/account/impact", title: "Your impact", description: "Savings and rescued food from your orders" },
+    { href: "/account/settings", title: "Settings", description: "Update your display name" },
+    !isRestricted && profile?.is_seller === true
+      ? { href: "/seller", title: "Seller hub", description: "Manage listings, pricing, and orders" }
+      : !isRestricted
+        ? { href: "/seller", title: "Apply to sell", description: "List surplus stock after admin review" }
+        : null,
+    !isRestricted && profile?.is_admin === true
+      ? {
+          href: "/admin",
+          title: isSuperAdmin ? "Super admin" : "Admin",
+          description: "Marketplace operations console",
+        }
+      : null,
+  ].filter(Boolean) as Array<{ href: string; title: string; description: string }>;
 
   return (
     <MarketplaceShell>
       <section className="container page-section">
         <div className="page-intro">
-          <p className="eyebrow">Your account</p>
-          <h1>Welcome, {name}.</h1>
+          <p className="eyebrow">Account</p>
+          <h1>{name}</h1>
+          <p>{user.email}</p>
         </div>
         {isRestricted && (
           <p className="auth-error" role="alert">
@@ -47,32 +70,18 @@ export default async function AccountPage() {
               : "This account is suspended. New purchases and seller activity are temporarily disabled."}
           </p>
         )}
-        <div className="empty-state">
-          <strong>{name}</strong>
-          <span>{user.email}</span>
-          <span>Status: {accountStatus}</span>
+        <div className="account-status-row">
+          <span>Account status</span>
+          <strong className={`account-status-pill status-${accountStatus}`}>{accountStatus}</strong>
         </div>
-        <div className="account-links">
-          <Link href="/account/orders"><strong>My Orders</strong><span>View your order history</span></Link>
-          <Link href="/wishlist"><strong>Wishlist</strong><span>View your saved products</span></Link>
-          <Link href="/account/impact"><strong>My Impact</strong><span>Savings, rescued products, and purchase impact</span></Link>
-          <Link href="/account/settings"><strong>Settings</strong><span>Manage account preferences</span></Link>
-          {!isRestricted && profile?.is_seller === true ? (
-            <Link href="/seller"><strong>Seller Dashboard</strong><span>Manage your products</span></Link>
-          ) : !isRestricted ? (
-            <Link href="/seller"><strong>Apply to sell</strong><span>Submit a seller application</span></Link>
-          ) : null}
-          {!isRestricted && profile?.is_admin === true && (
-            <Link href="/admin">
-              <strong>
-                {("admin_role" in (profile || {}) && (profile as { admin_role?: string | null }).admin_role === "super_admin")
-                  ? "Super Admin Dashboard"
-                  : "Admin Dashboard"}
-              </strong>
-              <span>Manage marketplace, users, and sellers</span>
+        <nav className="account-links" aria-label="Account sections">
+          {links.map((link) => (
+            <Link href={link.href} key={link.href + link.title}>
+              <strong>{link.title}</strong>
+              <span>{link.description}</span>
             </Link>
-          )}
-        </div>
+          ))}
+        </nav>
       </section>
     </MarketplaceShell>
   );
