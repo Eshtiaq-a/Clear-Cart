@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://clear-cut-seven.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-clear--cut--seven.vercel.app-0e5c4e?style=for-the-badge" alt="Live demo" /></a>
+  <a href="https://www.clearcart.live"><img src="https://img.shields.io/badge/Live_Demo-www.clearcart.live-0e5c4e?style=for-the-badge" alt="Live demo" /></a>
 </p>
 
 <p align="center">
@@ -134,7 +134,7 @@ npm test
 
 ## Live demo
 
-**Production:** [https://clear-cut-seven.vercel.app](https://clear-cut-seven.vercel.app)
+**Production:** [https://www.clearcart.live](https://www.clearcart.live)
 
 ---
 

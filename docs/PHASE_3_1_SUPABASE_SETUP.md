@@ -161,18 +161,19 @@ The following must be completed manually in the Supabase dashboard or deployment
 
 1. Confirm Auth email/password settings.
 2. Configure permitted authentication redirect URLs for password recovery:
-   - Site URL: **must** be the public customer origin `https://clear-cut-seven.vercel.app`
+   - Site URL: **must** be the public customer origin `https://www.clearcart.live`
      - Do **not** use `https://clear-cart-*.vercel.app` (Vercel Deployment Protection / SSO blocks customers)
    - Additional Redirect URLs must include:
      - `http://localhost:3000/auth/callback`
-     - `https://clear-cut-seven.vercel.app/auth/callback`
-     - (optional direct) `https://clear-cut-seven.vercel.app/reset-password`
+     - `https://www.clearcart.live/auth/callback`
+     - `https://www.clearcart.live/**`
+     - (optional) `https://clearcart.live/auth/callback` if apex is used without www redirect
 3. Configure email templates and sender settings (password recovery template):
    - Subject suggestion: `Reset your Clear Cart password`
    - Keep Supabase’s secure `{{ .ConfirmationURL }}` link — do not invent custom tokens
    - Prefer custom SMTP for production delivery reliability
-4. Set app env `NEXT_PUBLIC_SITE_URL=https://clear-cut-seven.vercel.app` in Vercel (Production + Preview) so recovery emails never use a protected project hostname.
-5. Vercel Deployment Protection: keep Standard Protection off for the **public** production domain, or customers cannot open reset links. The default `*.vercel.app` project URL may remain protected — that is fine as long as recovery redirects use `clear-cut-seven.vercel.app`.
+4. Set app env `NEXT_PUBLIC_SITE_URL=https://www.clearcart.live` in Vercel (Production + Preview) so recovery emails never use a protected project hostname.
+5. Vercel Deployment Protection: keep Standard Protection off for the **public** custom domain, or customers cannot open reset links. The default `*.vercel.app` project URL may remain protected — that is fine as long as recovery redirects use `www.clearcart.live`.
 6. Create or assign verified seller ownership only after real auth users exist.
 7. Verify RLS policy behavior with test users.
 8. Configure database backups and point-in-time recovery.

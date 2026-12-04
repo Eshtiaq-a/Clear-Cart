@@ -25,8 +25,8 @@ describe("auth recovery helpers", () => {
 
   it("builds a fixed recovery redirect through auth callback", () => {
     assert.equal(
-      buildPasswordRecoveryRedirectTo("https://clear-cut-seven.vercel.app"),
-      "https://clear-cut-seven.vercel.app/auth/callback?next=%2Freset-password",
+      buildPasswordRecoveryRedirectTo("https://www.clearcart.live"),
+      "https://www.clearcart.live/auth/callback?next=%2Freset-password",
     );
   });
 
@@ -41,8 +41,8 @@ describe("auth recovery helpers", () => {
 
   it("resolves site origin from env or public production fallback", () => {
     assert.equal(
-      getSiteOrigin({ NEXT_PUBLIC_SITE_URL: "https://clear-cut-seven.vercel.app/" }),
-      "https://clear-cut-seven.vercel.app",
+      getSiteOrigin({ NEXT_PUBLIC_SITE_URL: "https://www.clearcart.live/" }),
+      "https://www.clearcart.live",
     );
     assert.equal(getSiteOrigin({}), PUBLIC_PRODUCTION_ORIGIN);
     assert.equal(

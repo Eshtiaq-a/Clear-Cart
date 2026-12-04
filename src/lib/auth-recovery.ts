@@ -5,11 +5,19 @@ export const MIN_PASSWORD_LENGTH = 6;
 export const RECOVERY_REQUEST_COOLDOWN_MS = 60_000;
 
 /**
- * Public customer-facing production origin.
+ * Public customer-facing production origin (custom domain).
+ * Prefer www because apex is configured to redirect there on Vercel.
  * Never send password-recovery emails to the default Vercel project hostname
  * (e.g. clear-cart-*.vercel.app) — those deployments are often SSO-protected.
  */
-export const PUBLIC_PRODUCTION_ORIGIN = "https://clear-cut-seven.vercel.app";
+export const PUBLIC_PRODUCTION_ORIGIN = "https://www.clearcart.live";
+
+/** Hostnames that are safe public production aliases (not Deployment Protection). */
+const PUBLIC_PRODUCTION_HOSTS = new Set([
+  "www.clearcart.live",
+  "clearcart.live",
+  "clear-cut-seven.vercel.app",
+]);
 
 export const GENERIC_RECOVERY_SENT_MESSAGE =
   "If an account exists with this email address, you'll receive a password reset link shortly. Please check your inbox.";
@@ -59,10 +67,10 @@ function isLocalhostOrigin(origin: string): boolean {
 export function isProtectedVercelDeploymentHost(originOrUrl: string): boolean {
   try {
     const { hostname } = new URL(originOrUrl);
-    if (!hostname.endsWith(".vercel.app")) return false;
-    // Allow the public production alias used by Clear Cart.
-    if (hostname === "clear-cut-seven.vercel.app") return false;
-    return true;
+    if (PUBLIC_PRODUCTION_HOSTS.has(hostname)) return false;
+    // Default / team Vercel project hosts are often behind Deployment Protection.
+    if (hostname.endsWith(".vercel.app")) return true;
+    return false;
   } catch {
     return false;
   }
