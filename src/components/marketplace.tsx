@@ -349,7 +349,11 @@ export function FlashDeals({ products }: { products: readonly Product[] }) {
     <section className="flash-section">
       <div className="container">
         <div className="flash-heading">
-          <div><Badge tone="coral"><Icon name="spark" size={14} /> Moving quickly</Badge><h2>Flash deals</h2><p>Great products, ready for a better ending.</p></div>
+          <div>
+            <Badge tone="coral">Going soon</Badge>
+            <h2>More to rescue</h2>
+            <p>Additional discounted listings from the live catalog.</p>
+          </div>
           <Link className="text-link" href="/search">Shop all deals <Icon name="arrow" size={16} /></Link>
         </div>
         <div className="product-grid flash-grid">{products.slice(0, 4).map((product) => <ProductCard key={product.id} product={product} />)}</div>
@@ -362,17 +366,14 @@ export function SellerCta() {
   return (
     <section className="seller-cta container">
       <div className="seller-cta-copy">
-        <Badge tone="mint"><Icon name="spark" size={14} /> For thoughtful businesses</Badge>
-        <h2>Turn surplus into<br /><em>something good.</em></h2>
-        <p>Join sellers who are recovering value, reaching new customers, and keeping quality products in use.</p>
+        <Badge tone="mint">For sellers</Badge>
+        <h2>List surplus stock<br /><em>before it expires.</em></h2>
+        <p>Apply once, get reviewed by Clear Cart, then manage listings, pricing help, and orders from your seller hub.</p>
         <Link className="button button-primary" href="/seller">
-          Start selling with us <Icon name="arrow" size={17} />
+          Open seller hub <Icon name="arrow" size={17} />
         </Link>
       </div>
       <div className="seller-cta-art" aria-hidden="true">
-        <div className="seller-circle circle-one" />
-        <div className="seller-circle circle-two" />
-        {/* No seller review/rating schema exists — keep a truthful CTA card instead of a fabricated score. */}
         <div className="seller-card seller-card-truthful">
           <span>SELLER ACCESS</span>
           <strong>Admin reviewed</strong>

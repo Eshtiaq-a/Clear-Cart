@@ -23,7 +23,6 @@ import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
 import { getPlatformImpactSummary } from "@/lib/platform-impact";
 
 async function HomeCatalogSections() {
-  // Request-time catalog: avoid baking products into a static prerender.
   await connection();
 
   let products = [] as Awaited<ReturnType<typeof getPublicCatalog>>["products"];
@@ -48,7 +47,7 @@ async function HomeCatalogSections() {
     <>
       <section className="products-section container">
         <SectionHeading
-          eyebrow="Handpicked savings"
+          eyebrow="Available now"
           title="Featured discounts"
           action="See all products"
         />
@@ -71,16 +70,16 @@ async function HomeImpactSection() {
     <section className="impact-section container">
       <div>
         <Badge tone="mint">
-          <Icon name="leaf" size={15} /> The Clear Cart impact
+          <Icon name="leaf" size={15} /> Platform impact
         </Badge>
         <h2>
-          Small choices.
+          Food kept moving.
           <br />
-          <em>Real impact.</em>
+          <em>Less left behind.</em>
         </h2>
         <p>
-          Completed purchases keep useful products in circulation. Environmental totals below are
-          estimates for food items from confirmed and delivered orders — not certified measurements.
+          Totals below come from confirmed and delivered orders. Environmental figures are
+          estimates for grocery items only — not certified measurements.
         </p>
         <Link className="text-link" href="/account/impact">
           See your impact <Icon name="arrow" size={16} />
@@ -105,60 +104,54 @@ export default function Home() {
       <section className="hero">
         <div className="hero-content">
           <Badge tone="mint">
-            <Icon name="leaf" size={15} /> Better for your budget. Better for the planet.
+            <Icon name="leaf" size={15} /> Surplus food marketplace
           </Badge>
           <h1>
-            Good products
+            Good food.
             <br />
-            <em>deserve a last call.</em>
+            <em>Better prices.</em>
+            <br />
+            Less waste.
           </h1>
           <p>
-            Discover thoughtfully priced surplus and near-expiry products before they go to waste.
-            Quality finds, fair prices, a lighter footprint.
+            Shop discounted surplus and near-expiry groceries from verified sellers — before
+            it goes unused.
           </p>
           <form className="hero-search" action="/search">
             <Icon name="search" size={20} />
             <input
               name="q"
-              placeholder="What are you looking for today?"
+              placeholder="Search yogurt, bread, produce…"
               aria-label="Search the Clear Cart marketplace"
             />
             <button type="submit">Search</button>
           </form>
           <div className="hero-actions">
             <Link className="button button-primary" href="/search">
-              Explore fresh finds <Icon name="arrow" size={17} />
+              Browse deals <Icon name="arrow" size={17} />
             </Link>
-            <Link className="text-link light" href="/account/impact">
-              See your impact <Icon name="arrow" size={16} />
+            <Link className="text-link light" href="/seller">
+              Sell surplus stock <Icon name="arrow" size={16} />
             </Link>
           </div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="hero-orbit orbit-one" />
-          <div className="hero-orbit orbit-two" />
-          <div className="hero-sticker">
-            <Icon name="leaf" size={22} /> rescued
-            <br />
-            not wasted
+        <aside className="hero-art" aria-label="How Clear Cart works">
+          <div className="hero-panel">
+            <strong>How it works</strong>
+            <p>
+              Sellers list food approaching expiry. You buy at a discount. Cash on delivery —
+              pay when it arrives.
+            </p>
           </div>
-          <div className="hero-product">
-            <div className="product-glow" />
-            <span>−40%</span>
-            <strong>
-              daily
-              <br />
-              essentials
-            </strong>
-          </div>
-        </div>
+        </aside>
       </section>
       <TrustBar />
       <section className="category-section container">
         <SectionHeading
-          eyebrow="Browse with purpose"
-          title="Find your next good thing"
-          action="View all categories"
+          eyebrow="Categories"
+          title="Shop by type"
+          action="View all"
+          href="/search"
         />
         <CategoryRail />
       </section>
@@ -166,7 +159,7 @@ export default function Home() {
         fallback={
           <section className="products-section container">
             <SectionHeading
-              eyebrow="Handpicked savings"
+              eyebrow="Available now"
               title="Featured discounts"
               action="See all products"
             />
@@ -181,16 +174,16 @@ export default function Home() {
           <section className="impact-section container">
             <div>
               <Badge tone="mint">
-                <Icon name="leaf" size={15} /> The Clear Cart impact
+                <Icon name="leaf" size={15} /> Platform impact
               </Badge>
               <h2>
-                Small choices.
+                Food kept moving.
                 <br />
-                <em>Real impact.</em>
+                <em>Less left behind.</em>
               </h2>
               <p>
-                Completed purchases keep useful products in circulation. Environmental totals are
-                estimates for food items from confirmed and delivered orders — not certified measurements.
+                Totals come from confirmed and delivered orders. Environmental figures are estimates
+                for grocery items only.
               </p>
             </div>
             <HomeImpactStatsSkeleton />
