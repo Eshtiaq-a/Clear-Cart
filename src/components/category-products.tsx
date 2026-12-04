@@ -43,12 +43,19 @@ export function CategoryProducts({ category }: { category: string }) {
   return (
     <MarketplaceShell>
       <section className="container page-section">
+        <nav className="breadcrumb-row" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/search">Shop</Link>
+          <span aria-hidden="true">/</span>
+          <span>{name}</span>
+        </nav>
         <PageIntro
-          eyebrow="Shop by category"
+          eyebrow="Category"
           title={name}
-          description={`Browse thoughtful ${name.toLowerCase()} finds at prices that make sense.`}
+          description={`Discounted surplus ${name.toLowerCase()} from approved sellers. Check expiry and stock before you buy.`}
         />
-        <div className="listing-category-scroll category-page-links">
+        <div className="listing-category-scroll category-page-links" aria-label="Product categories">
           {marketplaceCategories.map((item) => (
             <Link
               className={item.name === name ? "listing-category active" : "listing-category"}
@@ -60,11 +67,20 @@ export function CategoryProducts({ category }: { category: string }) {
           ))}
         </div>
         {isLoading ? (
-          <div className="empty-state"><strong>Loading products...</strong></div>
+          <div className="empty-state"><strong>Loading products…</strong></div>
         ) : error ? (
           <div className="empty-state" role="alert"><strong>Products unavailable</strong><span>{error}</span></div>
+        ) : products.length === 0 ? (
+          <div className="empty-state">
+            <strong>No products in this category yet</strong>
+            <span>Check back soon or browse the full marketplace.</span>
+            <Link className="button button-primary" href="/search">Browse all deals</Link>
+          </div>
         ) : (
-          <ProductGrid products={products} />
+          <>
+            <p className="listing-count"><strong>{products.length}</strong> {products.length === 1 ? "product" : "products"}</p>
+            <ProductGrid products={products} />
+          </>
         )}
       </section>
     </MarketplaceShell>

@@ -11,7 +11,6 @@ import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { VerifiedCo2Impact } from "@/components/verified-co2-impact";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
@@ -76,33 +75,48 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
   );
   const lowStockThreshold = stockUnit === "kg" ? 2 : 5;
 
+  const sellerName = product.seller?.name ?? product.brand;
+
   return (
     <Card className="product-card">
-      <div className="product-image">
-        {product.image && !imageFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={product.image}
-            alt={product.name}
-            className="product-card-image"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <div className="missing-card-image"><Icon name="leaf" size={24} /><span>Image unavailable</span></div>
-        )}
-        <Badge tone={product.status === "sold-out" ? "ink" : "coral"}>
-          {product.status === "sold-out" ? "Sold out" : `${discountPercentage}% off`}
-        </Badge>
-        <button className={saved ? "icon-button image-heart active" : "icon-button image-heart"} type="button" onClick={toggleWishlist} aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`} aria-pressed={saved}>
-          <Icon name="heart" size={18} />
-        </button>
-      </div>
+      <Link className="product-image-link" href={`/product/${product.id}`} aria-label={`View ${product.name}`}>
+        <div className="product-image">
+          {product.image && !imageFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={product.image}
+              alt=""
+              className="product-card-image"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <div className="missing-card-image"><Icon name="leaf" size={24} /><span>Image unavailable</span></div>
+          )}
+          <Badge tone={unavailable ? "ink" : "coral"}>
+            {unavailable ? "Sold out" : `${discountPercentage}% off`}
+          </Badge>
+        </div>
+      </Link>
+      <button
+        className={saved ? "icon-button image-heart active" : "icon-button image-heart"}
+        type="button"
+        onClick={toggleWishlist}
+        aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`}
+        aria-pressed={saved}
+      >
+        <Icon name="heart" size={18} />
+      </button>
       <div className="product-info">
-        <div className="product-meta"><span>{product.brand}</span><span>{product.category}</span></div>
+        <div className="product-meta">
+          <span>{product.category}</span>
+          <span className="product-seller">{sellerName}</span>
+        </div>
         <h3><Link href={`/product/${product.id}`}>{product.name}</Link></h3>
         <div className="price-row">
           <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
-          <span className="original-price">{productRepository.formatPrice(product.originalPrice)}</span>
+          {product.originalPrice > product.currentPrice ? (
+            <span className="original-price">{productRepository.formatPrice(product.originalPrice)}</span>
+          ) : null}
         </div>
         <div className="product-foot">
           <span className={product.remainingStock <= lowStockThreshold ? "stock-urgent" : ""}>{stockLabel}</span>
@@ -113,12 +127,6 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
             compact
           />
         </div>
-        <VerifiedCo2Impact
-          category={product.category}
-          quantity={1}
-          stockUnit={stockUnit}
-          compact
-        />
         <div className="card-purchase-actions">
           <button
             className="card-add-button"

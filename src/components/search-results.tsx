@@ -126,38 +126,109 @@ export function SearchResults() {
     router.replace(next.size ? `/search?${next.toString()}` : "/search", { scroll: false });
   }
 
+  const hasActiveFilters = Boolean(
+    query ||
+      category !== "All Deals" ||
+      sortBy !== "recommended" ||
+      minPrice ||
+      maxPrice ||
+      minDiscount ||
+      availability !== "all",
+  );
+
   return (
     <div className="listing-controls">
       {isLoading ? (
-        <div className="empty-state"><strong>Loading products...</strong></div>
+        <div className="empty-state"><strong>Loading products…</strong></div>
       ) : loadError ? (
         <div className="empty-state" role="alert"><strong>Products unavailable</strong><span>{loadError}</span></div>
       ) : (
       <>
-      <form className="listing-search" onSubmit={submitSearch}>
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search product, brand or category" aria-label="Search products" />
-        {query && <button type="button" onClick={clearSearch} aria-label="Clear search">Clear</button>}
+      <form className="listing-search" onSubmit={submitSearch} role="search">
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search by product, brand, or category"
+          aria-label="Search products"
+        />
+        {query && (
+          <button type="button" onClick={clearSearch} aria-label="Clear search">
+            Clear
+          </button>
+        )}
         <button type="submit">Search</button>
       </form>
 
       <div className="listing-category-scroll" aria-label="Product categories">
         {marketplaceCategories.map((item) => (
-          <button className={category === item.name ? "listing-category active" : "listing-category"} type="button" key={item.name} onClick={() => setCategory(item.name)} aria-pressed={category === item.name}>{item.name}</button>
+          <button
+            className={category === item.name ? "listing-category active" : "listing-category"}
+            type="button"
+            key={item.name}
+            onClick={() => setCategory(item.name)}
+            aria-pressed={category === item.name}
+          >
+            {item.name}
+          </button>
         ))}
       </div>
 
       <div className="filter-row listing-filter-row">
-        <span><strong>{products.length}</strong> products</span>
+        <span className="listing-count"><strong>{products.length}</strong> {products.length === 1 ? "result" : "results"}</span>
         <div className="listing-filter-options">
-          <label>Sort<select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortOption)}><option value="recommended">Recommended</option><option value="price-low">Price: Low to High</option><option value="price-high">Price: High to Low</option><option value="discount">Biggest Discount</option><option value="newest">Newest</option></select></label>
-          <label>Min ৳<input type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} placeholder="0" /></label>
-          <label>Max ৳<input type="number" min="0" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} placeholder="Any" /></label>
-          <label>Discount<select value={minDiscount} onChange={(event) => setMinDiscount(event.target.value)}><option value="">Any</option><option value="20">20%+</option><option value="30">30%+</option><option value="40">40%+</option></select></label>
-          <label>Availability<select value={availability} onChange={(event) => setAvailability(event.target.value as "all" | "in-stock" | "sold-out")}><option value="all">All</option><option value="in-stock">In stock</option><option value="sold-out">Sold out</option></select></label>
+          <label>
+            Sort
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortOption)}>
+              <option value="recommended">Recommended</option>
+              <option value="price-low">Price: Low to High</option>
+              <option value="price-high">Price: High to Low</option>
+              <option value="discount">Biggest discount</option>
+              <option value="newest">Newest</option>
+            </select>
+          </label>
+          <label>
+            Min ৳
+            <input type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} placeholder="0" />
+          </label>
+          <label>
+            Max ৳
+            <input type="number" min="0" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} placeholder="Any" />
+          </label>
+          <label>
+            Discount
+            <select value={minDiscount} onChange={(event) => setMinDiscount(event.target.value)}>
+              <option value="">Any</option>
+              <option value="20">20%+</option>
+              <option value="30">30%+</option>
+              <option value="40">40%+</option>
+            </select>
+          </label>
+          <label>
+            Stock
+            <select value={availability} onChange={(event) => setAvailability(event.target.value as "all" | "in-stock" | "sold-out")}>
+              <option value="all">All</option>
+              <option value="in-stock">In stock</option>
+              <option value="sold-out">Sold out</option>
+            </select>
+          </label>
         </div>
-        {(query || category !== "All Deals" || sortBy !== "recommended" || minPrice || maxPrice || minDiscount || availability !== "all") && <button className="clear-filters" type="button" onClick={clearFilters}>Reset filters</button>}
+        {hasActiveFilters && (
+          <button className="clear-filters" type="button" onClick={clearFilters}>
+            Reset filters
+          </button>
+        )}
       </div>
-      {products.length ? <ProductGrid products={products} /> : <div className="empty-state"><strong>No products match these filters</strong><span>Try a broader search or clear your category and price filters.</span><button className="button button-primary" type="button" onClick={clearFilters}>View all deals</button></div>}
+      {products.length ? (
+        <ProductGrid products={products} />
+      ) : (
+        <div className="empty-state">
+          <strong>No products match these filters</strong>
+          <span>Try a broader search or clear category and price filters.</span>
+          <button className="button button-primary" type="button" onClick={clearFilters}>
+            View all deals
+          </button>
+        </div>
+      )}
       </>
       )}
     </div>

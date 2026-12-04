@@ -9,7 +9,7 @@ import { productRepository } from "@/lib/products";
 import { getWishlist, recordRecentlyViewed, setWishlist } from "@/lib/demo-commerce";
 import { trackProductEvent } from "@/lib/product-analytics";
 import { useCart } from "./cart-provider";
-import { Badge, Icon, Card } from "./ui";
+import { Badge, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
 import { ExpiryTransparencyPanel } from "./expiry-transparency-panel";
 import { PriceFairnessPanel } from "./price-fairness-panel";
@@ -176,33 +176,30 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
           </div>
         </div>
         <div className="detail-copy">
-          <Link className="back-link" href="/search">← Back to fresh finds</Link>
           <ProductBreadcrumbs product={product} />
           <p className="eyebrow">{product.category}</p>
           <h1>{product.name}</h1>
           <div className="seller-line">
             <span className="seller-avatar">{(product.seller?.name ?? product.brand).slice(0, 2).toUpperCase()}</span>
-            <span><small>Sold by</small><strong>{product.seller?.name ?? product.brand}</strong>{product.seller?.location && <small>{product.seller.location}</small>}</span>
-            {product.seller?.verified && <Badge tone="mint">✓ Verified seller</Badge>}
+            <span>
+              <small>Sold by</small>
+              <strong>{product.seller?.name ?? product.brand}</strong>
+              {product.seller?.location && <small>{product.seller.location}</small>}
+            </span>
+            {product.seller?.verified && <Badge tone="mint">Reviewed seller</Badge>}
           </div>
-          <p className="detail-description">{product.description}</p>
-
-          {product.highlights?.length ? (
-            <ul className="product-highlights" aria-label="Product highlights">
-              {product.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
-            </ul>
-          ) : null}
 
           <div className="detail-price">
             <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
-            <span>{productRepository.formatPrice(product.originalPrice)}</span>
-            <Badge tone="coral">{discountPercentage}% off</Badge>
-            <Badge tone="mint">Save {productRepository.formatPrice(savings)}</Badge>
+            {product.originalPrice > product.currentPrice ? (
+              <span>{productRepository.formatPrice(product.originalPrice)}</span>
+            ) : null}
+            {discountPercentage > 0 ? <Badge tone="coral">{discountPercentage}% off</Badge> : null}
+            {savings > 0 ? <Badge tone="mint">Save {productRepository.formatPrice(savings)}</Badge> : null}
           </div>
 
           <div className="detail-facts">
             <span className="detail-expiry">
-              <Icon name="leaf" size={17} />
               {expiryValue || transparency.missingExpiry ? (
                 <ExpiryCountdown
                   expiryDate={expiryValue}
@@ -213,16 +210,18 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
                 <span>No dated label provided</span>
               )}
             </span>
-            <span className={product.status === "sold-out" || maxQuantity <= (stockUnit === "kg" ? 2 : 5) ? "stock-urgent" : ""}><Icon name="bag" size={17} /> {availability}</span>
+            <span className={product.status === "sold-out" || maxQuantity <= (stockUnit === "kg" ? 2 : 5) ? "stock-urgent" : ""}>
+              <Icon name="bag" size={17} /> {availability}
+            </span>
           </div>
 
-          <div className="savings-explanation">
-            <span>Why this price?</span>
-            <p>
-              You save {productRepository.formatPrice(savings)} at this deal price.
-              This helps quality surplus inventory stay in use.
-            </p>
-          </div>
+          <p className="detail-description">{product.description}</p>
+
+          {product.highlights?.length ? (
+            <ul className="product-highlights" aria-label="Product highlights">
+              {product.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+            </ul>
+          ) : null}
 
           {!unavailable ? (
             <>
@@ -253,9 +252,15 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             </div>
           )}
 
-          {added && <p className="cart-confirmation" role="status">Your item is in the cart. <Link href="/cart">View cart →</Link></p>}
+          {added && (
+            <p className="cart-confirmation" role="status">
+              Added to cart. <Link href="/cart">View cart</Link> · <Link href="/checkout">Checkout</Link>
+            </p>
+          )}
           {cartError && <p className="auth-error" role="alert">{cartError}</p>}
-          <Card className="delivery-card"><div><Icon name="bag" size={18} /></div><div><strong>Delivery availability</strong><span>Delivery details are shown at checkout</span></div></Card>
+          <p className="delivery-note">
+            Cash on delivery. Address and delivery notes are confirmed at checkout.
+          </p>
         </div>
       </section>
 
