@@ -27,7 +27,7 @@ export default function CheckoutPage() {
 
   async function placeOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!items.length || checkoutBlocked) return;
+    if (!items.length || checkoutBlocked || isPlacing) return;
     setError("");
     setIsPlacing(true);
     try {
@@ -56,21 +56,25 @@ export default function CheckoutPage() {
       <section className="container page-section narrow-page">
         <div className="page-intro">
           <p className="eyebrow">Checkout</p>
-          <h1>Almost yours.</h1>
+          <h1>Confirm your order</h1>
           <p>
-            Cash on delivery in about {DELIVERY_LEAD_DAYS} days. Items that would expire before then cannot be ordered.
+            Clear Cart uses cash on delivery. Estimated delivery is about {DELIVERY_LEAD_DAYS} days.
+            Items that would expire before then cannot be ordered.
           </p>
         </div>
         <form className="checkout-card" onSubmit={placeOrder}>
           {totals.lines.length ? (
             <>
-              <label>
-                Payment method
+              <div className="checkout-payment" aria-label="Payment method">
+                <strong>Payment method</strong>
                 <div className="payment-option">
-                  Cash on delivery <span>Pay when your order arrives</span>
+                  <span className="payment-option-title">Cash on delivery</span>
+                  <span>Pay when your order arrives — no online card charge</span>
                 </div>
-              </label>
+              </div>
+
               <div className="checkout-summary" aria-label="Checkout totals">
+                <strong className="checkout-summary-heading">Items</strong>
                 {totals.lines.map(({ product, quantity }) => {
                   const blocked = expiresBeforeDelivery(
                     product.expiry_date ?? product.expiryDate ?? null,
@@ -85,16 +89,28 @@ export default function CheckoutPage() {
                     </p>
                   );
                 })}
+                <hr />
                 <p><span>Original total</span><b>{productRepository.formatPrice(totals.originalTotal)}</b></p>
                 <p><span>Subtotal</span><b>{productRepository.formatPrice(totals.subtotal)}</b></p>
-                <p><span>You save</span><b>{productRepository.formatPrice(totals.savings)}</b></p>
-                <p><span>Estimated delivery</span><b>{totals.delivery === 0 ? "Free" : productRepository.formatPrice(totals.delivery)}</b></p>
-                <p className="summary-total"><span>Estimated total</span><b>{productRepository.formatPrice(totals.estimatedTotal)}</b></p>
+                {totals.savings > 0 && (
+                  <p><span>You save</span><b>{productRepository.formatPrice(totals.savings)}</b></p>
+                )}
+                <p>
+                  <span>Estimated delivery</span>
+                  <b>{totals.delivery === 0 ? "Free" : productRepository.formatPrice(totals.delivery)}</b>
+                </p>
+                <p className="summary-total">
+                  <span>Estimated total due on delivery</span>
+                  <b>{productRepository.formatPrice(totals.estimatedTotal)}</b>
+                </p>
               </div>
+
               {checkoutBlocked && (
                 <p className="auth-error" role="alert">
-                  Remove {blockedLines.map((line) => line.product.name).join(", ")} —{" "}
+                  Remove {blockedLines.map((line) => line.product.name).join(", ")} from your cart —{" "}
                   {blockedLines.length === 1 ? "it expires" : "they expire"} before estimated delivery.
+                  {" "}
+                  <Link href="/cart">Return to cart</Link>
                 </p>
               )}
               {error && <p className="auth-error" role="alert">{error}</p>}
@@ -103,16 +119,20 @@ export default function CheckoutPage() {
                 type="submit"
                 disabled={isPlacing || checkoutBlocked}
               >
-                {isPlacing ? "Placing order..." : "Place Order (Cash on Delivery)"}
+                {isPlacing ? "Placing order…" : "Place cash-on-delivery order"}
               </button>
+              <p className="checkout-reassure">
+                Placing an order creates a COD request. You are not charged online.
+              </p>
             </>
           ) : (
-            <>
-              <p className="cart-confirmation">Your cart is empty. Add a product before checkout.</p>
+            <div className="empty-state">
+              <strong>Nothing to check out</strong>
+              <span>Add products to your cart before placing an order.</span>
               <Link className="button button-primary" href="/search">Browse products</Link>
-            </>
+            </div>
           )}
-          <Link className="back-link" href="/cart">← Return to cart</Link>
+          <Link className="back-link" href="/cart">Return to cart</Link>
         </form>
       </section>
     </MarketplaceShell>
