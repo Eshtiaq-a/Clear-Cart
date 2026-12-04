@@ -231,23 +231,33 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" href="/">Clear <span>Cart</span><i>.</i></Link>
+        <Link className="brand" href="/" aria-label="Clear Cart home">Clear <span>Cart</span></Link>
         <nav className="desktop-nav" aria-label="Primary navigation">
           <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
-          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Categories</Link>
+          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Browse</Link>
           <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">
-            {isSeller ? "Seller hub" : "Apply to sell"}
+            {isSeller ? "Sell" : "Sell with us"}
           </Link>
         </nav>
-        <form className="search-box" action="/search">
+        <form className="search-box" action="/search" role="search">
           <Icon name="search" size={18} />
-          <input name="q" placeholder="Search fresh finds..." aria-label="Search products" />
+          <input name="q" placeholder="Search food deals…" aria-label="Search products" />
         </form>
         <div className="header-actions">
-          <Link className="header-action" href="/wishlist" aria-label="Wishlist"><Icon name="heart" /></Link>
-          <Link className="header-action bag-action" href="/cart" aria-label={`Cart with ${itemCount} items`}><Icon name="bag" /><b>{itemCount}</b></Link>
+          <Link className="header-action has-label" href="/wishlist" aria-label="Wishlist" title="Wishlist">
+            <Icon name="heart" />
+            <span className="header-action-label">Saved</span>
+          </Link>
+          <Link className="header-action bag-action has-label" href="/cart" aria-label={`Cart with ${itemCount} items`} title="Cart">
+            <Icon name="bag" />
+            <span className="header-action-label">Cart</span>
+            <b aria-hidden="true">{itemCount}</b>
+          </Link>
           {userName && (
-            <Link className="header-action" href="/account/orders" aria-label="My Orders"><Icon name="orders" size={21} /></Link>
+            <Link className="header-action has-label" href="/account/orders" aria-label="My orders" title="Orders">
+              <Icon name="orders" size={21} />
+              <span className="header-action-label">Orders</span>
+            </Link>
           )}
           {userName ? (
             <div className="account-menu">
@@ -255,29 +265,30 @@ export function SiteHeader() {
                 className="account-menu-trigger"
                 type="button"
                 aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
                 onClick={() => setAccountMenuOpen((open) => !open)}
               >
-                <span className="avatar">{userName.charAt(0).toUpperCase()}</span>
+                <span className="avatar" aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>
                 <span className="account-name">{userName}</span>
               </button>
               {accountMenuOpen && (
-                <div className="account-dropdown">
+                <div className="account-dropdown" role="menu">
                   <span>{userEmail}</span>
-                  <Link href="/account" onClick={() => setAccountMenuOpen(false)}>Account</Link>
-                  <Link href="/account/orders" onClick={() => setAccountMenuOpen(false)}>My Orders</Link>
-                  <Link href="/account/impact" onClick={() => setAccountMenuOpen(false)}>My Impact</Link>
+                  <Link href="/account" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Account</Link>
+                  <Link href="/account/orders" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Orders</Link>
+                  <Link href="/account/impact" role="menuitem" onClick={() => setAccountMenuOpen(false)}>My impact</Link>
                   {isSeller && (
-                    <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Seller Dashboard</Link>
+                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Seller dashboard</Link>
                   )}
                   {!isSeller && (
-                    <Link href="/seller" onClick={() => setAccountMenuOpen(false)}>Apply to sell</Link>
+                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Apply to sell</Link>
                   )}
                   {isAdmin && (
-                    <Link href="/admin" onClick={() => setAccountMenuOpen(false)}>
-                      {isSuperAdmin ? "Super Admin Dashboard" : "Admin Dashboard"}
+                    <Link href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      {isSuperAdmin ? "Super admin" : "Admin"}
                     </Link>
                   )}
-                  <button type="button" onClick={handleLogout}>Log out</button>
+                  <button type="button" role="menuitem" onClick={handleLogout}>Log out</button>
                 </div>
               )}
             </div>
@@ -291,8 +302,11 @@ export function SiteHeader() {
       </div>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
-        <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Categories</Link>
-        <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">Sell</Link>
+        <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Browse</Link>
+        <Link className={pathname.startsWith("/cart") ? "active" : ""} href="/cart">Cart</Link>
+        <Link className={pathname.startsWith("/account") || pathname.startsWith("/login") ? "active" : ""} href={userName ? "/account" : "/login"}>
+          {userName ? "Account" : "Log in"}
+        </Link>
       </nav>
     </header>
   );
@@ -313,16 +327,16 @@ export function CategoryRail() {
 
 export function TrustBar() {
   const items = [
-    ["✓", "Verified sellers", "Every seller is reviewed"],
-    ["↺", "Simple returns", "Shop with confidence"],
-    ["♧", "Less waste", "Good products, rescued"],
+    ["1", "Reviewed sellers", "Shops are approved before they can list"],
+    ["2", "Clear expiry details", "Know how long food stays good to buy"],
+    ["3", "Cash on delivery", "Pay when your order arrives"],
   ];
 
   return (
     <section className="trust-bar container" aria-label="Why shop with Clear Cart">
       {items.map(([symbol, title, description]) => (
         <div className="trust-item" key={title}>
-          <span className="trust-icon">{symbol}</span>
+          <span className="trust-icon" aria-hidden="true">{symbol}</span>
           <div><strong>{title}</strong><span>{description}</span></div>
         </div>
       ))}
@@ -372,9 +386,33 @@ export function SellerCta() {
 export function SiteFooter() {
   return (
     <footer className="site-footer container">
-      <div className="footer-brand"><Link className="brand" href="/">Clear <span>Cart</span><i>.</i></Link><p>Good products, better endings.</p></div>
-      <div className="footer-links"><div><strong>Explore</strong><Link href="/search">All products</Link><Link href="/search?sort=discount">Best discounts</Link><Link href="/account/impact">My Impact</Link></div><div><strong>For sellers</strong><Link href="/seller">Sell with Clear Cart</Link><Link href="/seller">Seller guidelines</Link><Link href="/seller">Seller help</Link></div><div><strong>Help</strong><Link href="/account">Your account</Link><Link href="/account/orders">Orders & returns</Link><Link href="/account/settings">Contact us</Link></div></div>
-      <div className="footer-bottom"><span>© 2026 Clear Cart · A fictional demo marketplace</span><span>English · BDT ৳</span></div>
+      <div className="footer-brand">
+        <Link className="brand" href="/">Clear <span>Cart</span></Link>
+        <p>Discounted surplus food from verified sellers — buy before it expires.</p>
+      </div>
+      <div className="footer-links">
+        <div>
+          <strong>Shop</strong>
+          <Link href="/search">All products</Link>
+          <Link href="/search?sort=discount">Biggest discounts</Link>
+          <Link href="/account/impact">Your impact</Link>
+        </div>
+        <div>
+          <strong>Sell</strong>
+          <Link href="/seller">Seller hub</Link>
+          <Link href="/seller">Apply to sell</Link>
+        </div>
+        <div>
+          <strong>Account</strong>
+          <Link href="/account">Overview</Link>
+          <Link href="/account/orders">Orders</Link>
+          <Link href="/account/settings">Settings</Link>
+        </div>
+      </div>
+      <div className="footer-bottom">
+        <span>© 2026 Clear Cart</span>
+        <span>English · BDT ৳</span>
+      </div>
     </footer>
   );
 }
