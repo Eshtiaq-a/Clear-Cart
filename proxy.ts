@@ -26,13 +26,34 @@ export async function proxy(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname;
-  if (pathname.startsWith("/admin")) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("is_admin")
-      .eq("id", user.id)
-      .maybeSingle();
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_admin, account_status")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const status =
+    profile && "account_status" in profile
+      ? (profile as { account_status?: string | null }).account_status
+      : "active";
+
+  if (status === "banned") {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  if (status === "suspended" && !pathname.startsWith("/account")) {
+    // Suspended accounts may view their account area; block checkout/seller/admin.
+    if (
+      pathname.startsWith("/checkout") ||
+      pathname.startsWith("/seller") ||
+      pathname.startsWith("/admin")
+    ) {
+      return NextResponse.redirect(new URL("/account", request.url));
+    }
+  }
+
+  if (pathname.startsWith("/admin")) {
     if (profile?.is_admin !== true) {
       return NextResponse.redirect(new URL("/account", request.url));
     }

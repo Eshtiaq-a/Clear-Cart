@@ -4,11 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-
-function safeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
-  return raw;
-}
+import { safeAppPath } from "@/lib/safe-redirect";
 
 function LoginForm() {
   const router = useRouter();
@@ -36,7 +32,7 @@ function LoginForm() {
         return;
       }
 
-      router.replace(safeNextPath(searchParams.get("next")));
+      router.replace(safeAppPath(searchParams.get("next")));
       router.refresh();
     } catch (caughtError) {
       console.error("Unexpected login error:", caughtError);
