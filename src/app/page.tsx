@@ -99,7 +99,7 @@ async function HomeImpactSection() {
 
 export default function Home() {
   return (
-    <main>
+    <main id="main-content">
       <SiteHeader />
       <section className="hero">
         <div className="hero-content">

@@ -308,10 +308,17 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+      <form className="mobile-search" action="/search" role="search">
+        <Icon name="search" size={18} />
+        <input name="q" placeholder="Search food deals…" aria-label="Search products" />
+        <button type="submit">Search</button>
+      </form>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
         <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Browse</Link>
-        <Link className={pathname.startsWith("/cart") ? "active" : ""} href="/cart">Cart</Link>
+        <Link className={pathname.startsWith("/cart") ? "active" : ""} href="/cart">
+          Cart{itemCount > 0 ? ` (${itemCount})` : ""}
+        </Link>
         <Link className={pathname.startsWith("/account") || pathname.startsWith("/login") ? "active" : ""} href={userName ? "/account" : "/login"}>
           {userName ? "Account" : "Log in"}
         </Link>

@@ -2,7 +2,15 @@ import type { Product } from "@/data/products";
 import { ProductCard, SiteFooter, SiteHeader } from "./marketplace";
 
 export function MarketplaceShell({ children }: { children: React.ReactNode }) {
-  return <><SiteHeader /><main className="page-main">{children}</main><SiteFooter /></>;
+  return (
+    <>
+      <SiteHeader />
+      <main className="page-main" id="main-content">
+        {children}
+      </main>
+      <SiteFooter />
+    </>
+  );
 }
 
 export function ProductGrid({ products }: { products: readonly Product[] }) {
