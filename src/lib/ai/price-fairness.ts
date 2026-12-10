@@ -7,6 +7,7 @@ export type PriceFairnessInput = {
   original_price: number;
   discounted_price: number;
   expiry_date?: string | null;
+  date_type?: string | null;
   demand_level?: string | null;
   stock?: number | null;
   price_floor?: number | null;
@@ -42,6 +43,7 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
   const pricing = computeSuggestedPrice({
     original_price: input.original_price,
     expiry_date: input.expiry_date,
+    date_type: input.date_type ?? null,
     demand_level: input.demand_level,
     stock: input.stock,
     price_floor: input.price_floor,
@@ -65,6 +67,22 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
   }
 
   const discounted = Number(input.discounted_price);
+  if (Number.isFinite(discounted) && discounted > input.original_price) {
+    return {
+      score: 0,
+      label: "too-high",
+      summary: "Listed selling price exceeds the original price — cannot be rated as a clearance deal.",
+      reasons: [
+        ...pricing.reasons,
+        `Listed at ৳${Math.round(discounted)} above original ৳${Math.round(input.original_price)}.`,
+        "Heuristic rule engine — not a live market price feed.",
+      ],
+      suggestedPrice: pricing.suggestedPrice,
+      source: "rules",
+      recommendationBasis: "heuristic",
+      requiresSellerConfirmation: true,
+    };
+  }
   const suggested = pricing.suggestedPrice;
   const deltaPct = suggested > 0
     ? ((discounted - suggested) / suggested) * 100
@@ -110,7 +128,8 @@ export function buildRuleBasedPriceFairness(input: PriceFairnessInput): PriceFai
 
 export async function assessPriceFairness(input: PriceFairnessInput): Promise<PriceFairnessResult> {
   const fallback = buildRuleBasedPriceFairness(input);
-  if (!isGeminiConfigured()) {
+  // Mandatory eligibility & safety blocks cannot be overridden by Gemini.
+  if (fallback.label === "blocked" || !isGeminiConfigured()) {
     return fallback;
   }
 

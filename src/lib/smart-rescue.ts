@@ -366,6 +366,7 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
   const pricing = computeSuggestedPrice({
     original_price: originalPrice,
     expiry_date: product.expiry_date ?? null,
+    date_type: product.date_type ?? null,
     demand_level: product.demand_level ?? "medium",
     stock,
     price_floor: priceFloor,

@@ -394,6 +394,7 @@ export async function executeProductionPipelineCase(
       original_price: testCase.input.original_price,
       discounted_price: testCase.input.discounted_price,
       expiry_date: materializedExpiryDate,
+      date_type: testCase.input.date_type ?? null,
       demand_level: testCase.input.demand_level ?? listingAssist?.demand_level ?? null,
       stock: testCase.input.stock,
       price_floor: testCase.input.price_floor ?? null,

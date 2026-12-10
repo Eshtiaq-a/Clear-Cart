@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
       original_price: originalPrice,
       discounted_price: discountedPrice,
       expiry_date: typeof body.expiry_date === "string" ? body.expiry_date : null,
+      date_type: typeof body.date_type === "string" ? body.date_type : null,
       demand_level: typeof body.demand_level === "string" ? body.demand_level : null,
       stock: body.stock === "" || body.stock == null ? null : Number(body.stock),
       price_floor: body.price_floor === "" || body.price_floor == null

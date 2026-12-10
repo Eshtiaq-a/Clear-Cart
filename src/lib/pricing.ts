@@ -1,8 +1,11 @@
+import { assessExpiryTransparency } from "./expiry-transparency.ts";
+
 export type DemandLevel = "low" | "medium" | "high";
 
 export type PricingProduct = {
   original_price?: number | null;
   expiry_date?: string | null;
+  date_type?: string | null;
   demand_level?: DemandLevel | string | null;
   stock?: number | null;
   price_floor?: number | null;
@@ -86,35 +89,39 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
     };
   }
 
-  if (product.expiry_date) {
-    const expiry = new Date(`${product.expiry_date}T00:00:00Z`);
-    const today = new Date();
-    const todayUtc = Date.UTC(
-      today.getUTCFullYear(),
-      today.getUTCMonth(),
-      today.getUTCDate(),
-    );
-    if (!Number.isNaN(expiry.getTime())) {
-      const expiryUtc = expiry.getTime();
-      daysToExpiry = Math.ceil((expiryUtc - todayUtc) / 86_400_000);
+  const transparency = assessExpiryTransparency({
+    category: product.category,
+    expiry_date: product.expiry_date ?? null,
+    date_type: product.date_type ?? null,
+  });
+  daysToExpiry = transparency.daysRemaining;
 
-      if (daysToExpiry < 0) {
-        return {
-          blocked: true,
-          blockedReason: "Product has expired and cannot be sold",
-          discountPercent: 0,
-          suggestedPrice: roundCurrency(originalPrice),
-          reasons: ["Expired products cannot receive a suggested price"],
-          riskScore: 100,
-          urgencyLevel: "critical",
-          isEstimate: true,
-        };
-      }
-    }
+  const isCodLeadBlockedUseBy =
+    transparency.status === "expired" && transparency.dateType === "use_by";
+  const isPastHardExpired =
+    transparency.status === "expired" && daysToExpiry !== null && daysToExpiry < 0;
+
+  if (isPastHardExpired || isCodLeadBlockedUseBy) {
+    return {
+      blocked: true,
+      blockedReason:
+        daysToExpiry !== null && daysToExpiry >= 0
+          ? "Product expires before COD delivery and cannot be sold"
+          : "Product has expired and cannot be sold",
+      discountPercent: 0,
+      suggestedPrice: roundCurrency(originalPrice),
+      reasons: ["Expired or delivery-ineligible products cannot receive a suggested price"],
+      riskScore: 100,
+      urgencyLevel: "critical",
+      isEstimate: true,
+    };
   }
 
   let discountPercent = 0;
-  if (daysToExpiry !== null && daysToExpiry >= 0 && daysToExpiry <= 2) {
+  if (transparency.status === "past_best_before") {
+    discountPercent = 40;
+    reasons.push("Past best-before (quality) → 40% urgent clearance base discount");
+  } else if (daysToExpiry !== null && daysToExpiry >= 0 && daysToExpiry <= 2) {
     discountPercent = 40;
     reasons.push(`${daysToExpiry} ${daysToExpiry === 1 ? "day" : "days"} to expiry → 40% base discount`);
   } else if (daysToExpiry !== null && daysToExpiry >= 3 && daysToExpiry <= 7) {
@@ -142,9 +149,10 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
 
   discountPercent = clamp(discountPercent, 0, 80);
 
+  const effectiveFloor = priceFloor > 0 ? Math.min(priceFloor, originalPrice) : 0;
   let suggestedPrice = originalPrice * (1 - discountPercent / 100);
-  if (suggestedPrice < priceFloor) {
-    suggestedPrice = priceFloor;
+  if (effectiveFloor > 0 && suggestedPrice < effectiveFloor) {
+    suggestedPrice = effectiveFloor;
     reasons.push("Price floor applied — cannot go lower than seller's minimum");
   }
 

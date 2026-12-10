@@ -117,3 +117,37 @@ test("low stock, high demand and far expiry are low risk", () => {
   assert.equal(result.urgencyLevel, "low");
   assert.ok(result.riskScore >= 0 && result.riskScore <= 35);
 });
+
+test("use_by items expiring before 2-day COD delivery are blocked while past best_before remains discountable", () => {
+  const codBlocked = computeSuggestedPrice({
+    original_price: 210,
+    expiry_date: dateFromToday(1),
+    date_type: "use_by",
+    demand_level: "medium",
+    stock: 10,
+  });
+  assert.equal(codBlocked.blocked, true);
+
+  const pastBestBefore = computeSuggestedPrice({
+    original_price: 950,
+    expiry_date: dateFromToday(-3),
+    date_type: "best_before",
+    demand_level: "medium",
+    stock: 10,
+  });
+  assert.equal(pastBestBefore.blocked, false);
+  assert.equal(pastBestBefore.discountPercent, 40);
+  assert.equal(pastBestBefore.suggestedPrice, 570);
+});
+
+test("price floor exceeding original price never pushes suggestedPrice above original", () => {
+  const result = computeSuggestedPrice({
+    original_price: 500,
+    expiry_date: dateFromToday(3),
+    demand_level: "medium",
+    stock: 6,
+    price_floor: 900,
+  });
+  assert.equal(result.blocked, false);
+  assert.equal(result.suggestedPrice, 500);
+});
