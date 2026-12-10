@@ -42,3 +42,9 @@ next-env.d.ts
 
 .env*
 !.env.example
+
+# evaluation transient run outputs (datasets, baselines, and latest.md stay tracked)
+/evals/runs/
+/evals/reports/eval-*
+/evals/reports/latest.html
+/evals/human-reviews/review-packet-*
