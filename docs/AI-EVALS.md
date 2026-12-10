@@ -57,8 +57,20 @@ Implemented in `src/lib/evals/metrics.ts`, `src/lib/evals/semantic-grader.ts`, a
 # Run production AI evaluation (uses Gemini + rules fallback if GEMINI_API_KEY is set, otherwise local rules)
 npm run eval:ai
 
+# Run strict Live Gemini evaluation (fails explicitly if GEMINI_API_KEY is missing; tracks Gemini vs fallback calls per module)
+npm run eval:ai:live
+
 # Benchmark deterministic offline local rules engine reproducibly (zero network calls)
 npm run eval:ai:rules
+
+# Run all 3 modes (rules-only, gemini-live, auto) and write independent comparison reports
+npm run eval:ai:compare-modes
+
+# Run repeated-execution consistency checks (category, pricing label, description similarity, hallucination variance)
+npm run eval:ai:consistency
+
+# Run simulated Gemini failure/fallback reliability tests (timeout, 429, bad JSON, empty, network, invalid output)
+npm run eval:ai:fallback
 
 # Export side-by-side human review packet (Markdown + JSON in evals/human-reviews/)
 npm run eval:ai:human-packet

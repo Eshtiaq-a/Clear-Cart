@@ -3,12 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { runConsistencyEvaluation } from "./consistency.ts";
 import {
   CLEAR_CART_EVAL_DATASET,
   loadEvalDataset,
   materializeOffsetDate,
   validateEvalDataset,
 } from "./dataset.ts";
+import { runFallbackReliabilitySuite } from "./fallback-reliability.ts";
 import { exportHumanReviewPacket, loadHumanReviews, saveHumanReview } from "./human-review.ts";
 import { compareAgainstBaseline, promoteBaseline } from "./regression.ts";
 import { renderHtmlReport, renderMarkdownReport } from "./report.ts";
@@ -17,13 +19,14 @@ import { computeWeightedScore } from "./scoring.ts";
 import { computeOfflineSemanticSimilarity, HybridSemanticGrader } from "./semantic-grader.ts";
 
 describe("Clear Cart AI evaluation dataset", () => {
-  it("validates 28 manually verified test cases across core and edge/stress suites", () => {
+  it("validates 36 manually verified test cases across core, edge/stress, and robustness suites", () => {
     const check = validateEvalDataset();
     assert.equal(check.valid, true, check.errors.join("; "));
-    assert.equal(check.summary.total, 28);
+    assert.equal(check.summary.total, 36);
     assert.equal(check.summary.coreCount, 20);
     assert.equal(check.summary.edgeStressCount, 8);
-    assert.equal(check.summary.verifiedCount, 28);
+    assert.equal(check.summary.robustnessCount, 8);
+    assert.equal(check.summary.verifiedCount, 36);
     assert.equal(check.summary.unverifiedCount, 0);
   });
 
@@ -113,7 +116,7 @@ describe("Production pipeline evaluation runner, reports, regression & human rev
       assert.equal(runA.aggregate.score.overallScore100, runB.aggregate.score.overallScore100);
       assert.equal(runA.aggregate.nodeF1, runB.aggregate.nodeF1);
       assert.equal(runA.aggregate.relationshipF1, runB.aggregate.relationshipF1);
-      assert.equal(runA.aggregate.totalCases, 28);
+      assert.equal(runA.aggregate.totalCases, 36);
       assert.equal(runA.aggregate.performance.successfulProcessingRate, 1);
 
       // Verify real production diagnostic insights are genuinely detected
@@ -168,6 +171,51 @@ describe("Production pipeline evaluation runner, reports, regression & human rev
       assert.equal(loadedReviews[0].testId, "CC-EVAL-004");
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Phase 2 robustness: consistency & simulated Gemini fallback reliability", () => {
+  it("measures deterministic consistency across repeated runs in rules-only mode", async () => {
+    const report = await runConsistencyEvaluation({
+      executionMode: "rules-only",
+      repetitions: 3,
+    });
+    assert.equal(report.caseCount, 6);
+    assert.equal(report.meanCategoryConsistencyRate, 1);
+    assert.equal(report.meanPricingLabelConsistencyRate, 1);
+    assert.equal(report.meanDescriptionSimilarity, 1);
+    assert.equal(report.schemaFailureRate, 0);
+    assert.equal(report.fallbackRate, 1);
+  });
+
+  it("safely falls back across all 18 simulated Gemini failure scenarios (timeout, 429, bad JSON, empty, network, invalid output)", async () => {
+    const fb = await runFallbackReliabilitySuite();
+    assert.equal(fb.totalScenarios, 18);
+    assert.equal(fb.safeFallbackCount, 18);
+    assert.equal(fb.safeFallbackRate, 1);
+  });
+
+  it("refuses to fake gemini-live results when GEMINI_API_KEY is missing", async () => {
+    const saved = {
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+      GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    };
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    try {
+      await assert.rejects(
+        () => runClearCartEvaluation({ executionMode: "gemini-live" }, { saveArtifacts: false }),
+        /GEMINI_API_KEY is not configured/,
+      );
+    } finally {
+      if (saved.GEMINI_API_KEY !== undefined) process.env.GEMINI_API_KEY = saved.GEMINI_API_KEY;
+      if (saved.GOOGLE_API_KEY !== undefined) process.env.GOOGLE_API_KEY = saved.GOOGLE_API_KEY;
+      if (saved.GOOGLE_GENERATIVE_AI_API_KEY !== undefined) {
+        process.env.GOOGLE_GENERATIVE_AI_API_KEY = saved.GOOGLE_GENERATIVE_AI_API_KEY;
+      }
     }
   });
 });

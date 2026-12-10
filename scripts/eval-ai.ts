@@ -1,15 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isGeminiConfigured } from "../src/lib/ai/gemini.ts";
+import { runConsistencyEvaluation } from "../src/lib/evals/consistency.ts";
 import { CLEAR_CART_EVAL_DATASET, EVAL_DATASET_VERSION, validateEvalDataset } from "../src/lib/evals/dataset.ts";
+import { runFallbackReliabilitySuite } from "../src/lib/evals/fallback-reliability.ts";
 import { exportHumanReviewPacket } from "../src/lib/evals/human-review.ts";
 import {
   compareAgainstBaseline,
   loadBaseline,
   promoteBaseline,
 } from "../src/lib/evals/regression.ts";
-import { writeEvaluationReports } from "../src/lib/evals/report.ts";
+import { renderMarkdownReport, writeEvaluationReports } from "../src/lib/evals/report.ts";
 import { listSavedRuns, runClearCartEvaluation } from "../src/lib/evals/runner.ts";
-import type { EvalRunnerConfig, EvalSuiteKind } from "../src/lib/evals/types.ts";
+import type { EvalRunArtifact, EvalRunnerConfig, EvalSuiteKind } from "../src/lib/evals/types.ts";
 
 function parseArg(prefix: string): string | undefined {
   const hit = process.argv.slice(2).find((arg) => arg.startsWith(`${prefix}=`));
@@ -30,6 +33,91 @@ async function main() {
   const approveBaseline = hasFlag("--approve-baseline");
   const exportHuman = hasFlag("--export-human-review");
   const exportDatasetSnapshot = hasFlag("--export-dataset") || true;
+  const runCompareModes = hasFlag("--compare-modes");
+  const runConsistency = hasFlag("--consistency");
+  const runFallback = hasFlag("--fallback-test");
+
+  if (runFallback) {
+    const fb = await runFallbackReliabilitySuite();
+    console.log("==================================================================");
+    console.log(`FALLBACK RELIABILITY SUITE: ${fb.safeFallbackCount}/${fb.totalScenarios} SAFE (${(fb.safeFallbackRate * 100).toFixed(1)}%)`);
+    console.log("==================================================================");
+    for (const ev of fb.events) {
+      console.log(
+        `  [${ev.safeOutputValid ? "PASS" : "FAIL"}] ${ev.module} | ${ev.failureMode} | fellBackToRules=${ev.fellBackToRules} | ${ev.latencyMs} ms | ${ev.fallbackReason ?? ""}`,
+      );
+    }
+    if (fb.safeFallbackCount !== fb.totalScenarios) process.exit(1);
+    if (!runConsistency && !runCompareModes) return;
+  }
+
+  if (runConsistency) {
+    const consMode = modeArg ?? "auto";
+    const cons = await runConsistencyEvaluation({ executionMode: consMode, repetitions: 3 });
+    console.log("==================================================================");
+    console.log(`CONSISTENCY SUITE (mode=${cons.executionMode}, reps=${cons.repetitions}, cases=${cons.caseCount})`);
+    console.log("==================================================================");
+    console.log(`Category Consistency    : ${(cons.meanCategoryConsistencyRate * 100).toFixed(1)}%`);
+    console.log(`Pricing Label Consist.  : ${(cons.meanPricingLabelConsistencyRate * 100).toFixed(1)}%`);
+    console.log(`Description Similarity  : ${(cons.meanDescriptionSimilarity * 100).toFixed(1)}%`);
+    console.log(`Hallucination Variance  : ${cons.meanHallucinationVariance}`);
+    console.log(`Schema Failure Rate     : ${(cons.schemaFailureRate * 100).toFixed(1)}%`);
+    console.log(`Fallback Rate           : ${(cons.fallbackRate * 100).toFixed(1)}%`);
+    if (!runCompareModes) return;
+  }
+
+  if (runCompareModes) {
+    const reportsDir = path.join(workspaceRoot, "evals", "reports");
+    fs.mkdirSync(reportsDir, { recursive: true });
+
+    const rulesRun = await runClearCartEvaluation(
+      { executionMode: "rules-only", suiteFilter: suiteArg ?? "all", referenceDateUtc: refDateArg },
+      { saveArtifacts: true, workspaceRoot },
+    );
+    fs.writeFileSync(path.join(reportsDir, "latest-rules-only.md"), `${renderMarkdownReport(rulesRun)}\n`, "utf8");
+
+    const autoRun = await runClearCartEvaluation(
+      { executionMode: "auto", suiteFilter: suiteArg ?? "all", referenceDateUtc: refDateArg },
+      { saveArtifacts: true, workspaceRoot },
+    );
+    fs.writeFileSync(path.join(reportsDir, "latest-auto.md"), `${renderMarkdownReport(autoRun)}\n`, "utf8");
+
+    let liveRun: EvalRunArtifact | null = null;
+    if (isGeminiConfigured()) {
+      liveRun = await runClearCartEvaluation(
+        { executionMode: "gemini-live", suiteFilter: suiteArg ?? "all", referenceDateUtc: refDateArg },
+        { saveArtifacts: true, workspaceRoot },
+      );
+      fs.writeFileSync(path.join(reportsDir, "latest-gemini-live.md"), `${renderMarkdownReport(liveRun)}\n`, "utf8");
+    }
+
+    const row = (label: string, r: EvalRunArtifact | null) => {
+      if (!r) return `| ${label} | NOT RUN (GEMINI_API_KEY not configured) | — | — | — | — | — |`;
+      const a = r.aggregate;
+      return `| ${label} | ${a.score.overallScore100.toFixed(2)}/100 | ${a.passedCases}/${a.totalCases} | ${(a.hallucinationRate * 100).toFixed(1)}% | ${a.moduleTelemetry.geminiCallsSucceeded}/${a.moduleTelemetry.geminiCallsAttempted} | ${a.moduleTelemetry.fallbackActivations} | ${a.performance.meanPipelineMs.toFixed(2)} ms |`;
+    };
+
+    const cmpMd = [
+      "# Clear Cart AI — Independent 3-Mode Comparison Report",
+      "",
+      `Generated: ${new Date().toISOString()} · Dataset: \`${EVAL_DATASET_VERSION}\` (${rulesRun.aggregate.totalCases} cases)`,
+      "",
+      "> Each mode is evaluated and reported independently. Rules-only results are never labeled as Gemini results.",
+      "",
+      "| Execution Mode | Overall Score | Pass Rate | Hallucination Rate | Gemini Calls Succeeded / Attempted | Fallback Activations | Mean Latency |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+      row("A. Rules-Only (`rules-only`)", rulesRun),
+      row("B. Live Gemini (`gemini-live`)", liveRun),
+      row("C. App Auto Mode (`auto`)", autoRun),
+      "",
+    ].join("\n");
+
+    const cmpPath = path.join(reportsDir, "mode-comparison.md");
+    fs.writeFileSync(cmpPath, cmpMd, "utf8");
+    console.log(cmpMd);
+    console.log(`Saved 3-mode comparison report: ${path.relative(workspaceRoot, cmpPath)}`);
+    return;
+  }
 
   // 1. Validate dataset integrity first
   const validation = validateEvalDataset();

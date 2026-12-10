@@ -1,9 +1,9 @@
-# Clear Cart AI Evaluation Report — `eval-2026-12-10T13-49-24-430ebb`
+# Clear Cart AI Evaluation Report — `eval-2026-12-10T14-02-05-430ebb`
 
-- **Timestamp:** 2026-12-10T13:49:24.682Z (Reference UTC Date: `2026-12-10`)
+- **Timestamp:** 2026-12-10T14:02:05.944Z (Reference UTC Date: `2026-12-10`)
 - **Model / Execution Source:** `clearcart-local-rules-engine-v1` (`local-rules-engine`, mode=`auto`)
 - **Semantic Grader:** offline-hybrid (domain-synonym token cosine + char-3gram cosine + polarity/numeric guards)
-- **Dataset Version:** `clearcart-evals-v1.0.0` (28 cases: 28 manually verified, 0 unverified)
+- **Dataset Version:** `clearcart-evals-v2.0.0` (36 cases: 36 manually verified, 0 unverified)
 - **Pipeline Fingerprint:** `430ebb7a0f69` (ListingAssist=`74241756fd11`, PriceFairness=`638a66873645`, Recognition=`54a6afbed723`, SmartRescue/Pricing=`c97fa833afab`)
 
 ---
@@ -12,12 +12,12 @@
 
 | Metric / Gate | Value | Status |
 | --- | --- | --- |
-| **Overall Weighted Score** | **99.77 / 100** | PASS (min 75) |
+| **Overall Weighted Score** | **99.79 / 100** | PASS (min 75) |
 | **Hallucination Control Gate** | Unsupported claim rate **0.0%** (overall index 0.0%) | PASS (max 5.0%) |
 | **Structural Validity Gate** | **100.0%** | PASS (min 95.0%) |
-| **Test Case Pass Rate** | **28 / 28 (100.0%)** | 0 failed case(s) |
+| **Test Case Pass Rate** | **36 / 36 (100.0%)** | 0 failed case(s) |
 
-> **Score Formula:** Overall Score (99.77/100) = NodeF1(100.0)×20% + RelF1(100.0)×20% + Desc(99.0)×15% + HallucCtrl(100.0)×15% + Coverage(100.0)×15% + Hierarchy(99.1)×10% + Structure(100.0)×5%. Note: This composite index reflects performance on Clear Cart's verified benchmark suite and is not a claim of universal AI accuracy.
+> **Score Formula:** Overall Score (99.79/100) = NodeF1(100.0)×20% + RelF1(100.0)×20% + Desc(99.1)×15% + HallucCtrl(100.0)×15% + Coverage(100.0)×15% + Hierarchy(99.3)×10% + Structure(100.0)×5%. Note: This composite index reflects performance on Clear Cart's verified benchmark suite and is not a claim of universal AI accuracy.
 
 ## 2. Core Quality Metrics Breakdown
 
@@ -25,26 +25,28 @@
 | --- | --- | --- | --- |
 | **A. Node / Concept Quality** | 100.0 | 20% | Precision: **100.0%** · Recall: **100.0%** · F1: **100.0%** · All-Category Acc: **100.0%** · Inferred-Category Acc: **100.0%** |
 | **B. Relationship / Decision Quality** | 100.0 | 20% | Precision: **100.0%** · Recall: **100.0%** · F1: **100.0%** |
-| **C. Description Quality** | 99.0 | 15% | Mean Quality: **99.0%** |
+| **C. Description Quality** | 99.1 | 15% | Mean Quality: **99.1%** |
 | **D. Hallucination Control** | 100.0 | 15% | Hallucination Rate: **0.0%** · Unsupported Node Rate: **0.0%** · Unsupported Rel Rate: **0.0%** · Unsupported Desc Claim Rate: **0.0%** |
 | **E. Important-Concept Coverage** | 100.0 | 15% | Important Recall: **100.0%** · Overall Coverage: **100.0%** |
-| **F. Taxonomy & Risk Hierarchy** | 99.1 | 10% | Hierarchy Alignment: **99.1%** |
+| **F. Taxonomy & Risk Hierarchy** | 99.3 | 10% | Hierarchy Alignment: **99.3%** |
 | **G. Structural Validity** | 100.0 | 5% | Schema & Bounds Validity: **100.0%** · Duplicate Rate: **0.0%** |
 
 ## 3. Reliability & Processing Performance (Tracked Independently)
 
 | Metric | Value |
 | --- | --- |
-| Mean Pipeline Time per Case | **0.20 ms** |
-| P95 Pipeline Time per Case | **0.56 ms** |
+| Mean Pipeline Time per Case | **0.17 ms** |
+| P95 Pipeline Time per Case | **0.55 ms** |
 | Mean Parsing / Normalization Time | **0.005 ms** |
-| Mean AI Module Time (Listing + Fairness + Recognition) | **0.114 ms** |
-| Total Evaluation Run Duration | **28.6 ms** |
-| Total Heap Memory Delta | **2.21 MB** |
+| Mean AI Module Time (Listing + Fairness + Recognition) | **0.100 ms** |
+| Total Evaluation Run Duration | **34.6 ms** |
+| Total Heap Memory Delta | **2.14 MB** |
 | Successful Processing Rate | **100.0%** |
 | Invalid Output Rate | **0.0%** |
 | Failure / Exception Rate | **0.0%** |
 | Local Rules Fallback Rate | **100.0%** |
+| Gemini Calls Attempted / Succeeded | **0 / 0** |
+| Fallback Activations | **108** (Listing: 36 rules / 0 gemini; Fairness: 36 rules / 0 gemini; Recognition: 36 rules / 0 gemini) |
 
 ## 4. Comparison Against Baseline / Previous Run (`eval-2026-12-10T13-46-16-c87308`)
 
@@ -54,15 +56,15 @@
 
 | Metric | Baseline | Current | Delta | Status |
 | --- | --- | --- | --- | --- |
-| Overall Weighted Score (/100) | 81.34 | 99.77 | +18.43 | OK |
+| Overall Weighted Score (/100) | 81.34 | 99.79 | +18.45 | OK |
 | Node / Concept F1 | 0.7673 | 1 | +0.2327 | OK |
 | Relationship / Decision F1 | 0.6214 | 1 | +0.3786 | OK |
 | Hallucination Rate | 0.0639 | 0 | -0.0639 | OK |
 | Unsupported Description Claim Rate | 0.008 | 0 | -0.008 | OK |
 | Important-Concept Coverage | 0.8452 | 1 | +0.1548 | OK |
-| Description Quality Score | 0.9136 | 0.9904 | +0.0768 | OK |
+| Description Quality Score | 0.9136 | 0.9908 | +0.0772 | OK |
 | Structural Validity Score | 1 | 1 | +0 | OK |
-| Mean Pipeline Processing Time (ms) | 0.195 | 0.195 | +0 | OK |
+| Mean Pipeline Processing Time (ms) | 0.195 | 0.173 | -0.022 | OK |
 
 ### Newly Passing Test Cases
 
@@ -85,10 +87,11 @@
 | --- | --- | --- | --- |
 | Core Suite | 20 | 100.0% | 99.9 |
 | Edge & Stress Suite | 8 | 100.0% | 99.4 |
+| Robustness & Adversarial Suite | 8 | 100.0% | 99.9 |
 | Easy | 7 | 100.0% | 99.9 |
-| Medium | 14 | 100.0% | 99.9 |
-| Hard | 6 | 100.0% | 99.4 |
-| Adversarial | 1 | 100.0% | 99.9 |
+| Medium | 16 | 100.0% | 99.9 |
+| Hard | 10 | 100.0% | 99.6 |
+| Adversarial | 3 | 100.0% | 99.9 |
 
 ## 6. All Test Case Results
 
@@ -122,6 +125,14 @@
 | `CC-EVAL-026` | edge_stress | adversarial | **99.9** | 100.0% | 100.0% | 99.4% | 100.0% | PASS |
 | `CC-EVAL-027` | edge_stress | easy | **99.7** | 100.0% | 100.0% | 98.1% | 100.0% | PASS |
 | `CC-EVAL-028` | edge_stress | medium | **100.0** | 100.0% | 100.0% | 99.8% | 100.0% | PASS |
+| `CC-EVAL-029` | robustness | adversarial | **99.9** | 100.0% | 100.0% | 99.2% | 100.0% | PASS |
+| `CC-EVAL-030` | robustness | hard | **99.9** | 100.0% | 100.0% | 99.2% | 100.0% | PASS |
+| `CC-EVAL-031` | robustness | hard | **99.8** | 100.0% | 100.0% | 99.0% | 100.0% | PASS |
+| `CC-EVAL-032` | robustness | hard | **99.9** | 100.0% | 100.0% | 99.3% | 100.0% | PASS |
+| `CC-EVAL-033` | robustness | hard | **99.8** | 100.0% | 100.0% | 98.9% | 100.0% | PASS |
+| `CC-EVAL-034` | robustness | adversarial | **99.9** | 100.0% | 100.0% | 99.3% | 100.0% | PASS |
+| `CC-EVAL-035` | robustness | medium | **99.9** | 100.0% | 100.0% | 99.5% | 100.0% | PASS |
+| `CC-EVAL-036` | robustness | medium | **99.9** | 100.0% | 100.0% | 99.4% | 100.0% | PASS |
 
 ## 7. Concrete Examples of Incorrect Nodes, Relationships & Hallucinations
 
