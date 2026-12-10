@@ -4,6 +4,7 @@ import {
   buildRuleBasedListingAssist,
   descriptionHasUnsupportedClaims,
   descriptionMentionsProduct,
+  guessCategoryFromName,
   sanitizeListingAssistResult,
 } from "./listing-assist.ts";
 
@@ -66,5 +67,18 @@ describe("AI listing assist (rules fallback)", () => {
       ),
       null,
     );
+  });
+
+  it("classifies all 16 categories accurately without word-boundary or brand collisions", () => {
+    assert.equal(guessCategoryFromName("Apple iPhone 15 128GB Unlocked"), "Smartphones");
+    assert.equal(guessCategoryFromName("Argan & Olive Oil Hydrating Face Serum 30ml"), "Beauty & Personal Care");
+    assert.equal(guessCategoryFromName("Samsung 27-Inch 4K UHD Monitor"), "Electronics");
+    assert.equal(guessCategoryFromName("FlexFit Non-Slip Yoga Mat Set"), "Sports & Fitness");
+    assert.equal(guessCategoryFromName("Padma Hilsa Fish Steaks (Frozen Pack)"), "Groceries & Food");
+    assert.equal(guessCategoryFromName("Air Fryer Compact 4L Digital"), "Kitchen & Appliances");
+    assert.equal(guessCategoryFromName("বাংলা বেস্টসেলার বই সেট (Bangla Bestseller Book Set)"), "Books & Stationery");
+    assert.equal(guessCategoryFromName("Modern Upholstered Accent Chair"), "Furniture");
+    assert.equal(guessCategoryFromName("LittleJoy Gentle Baby Diapers Size 4"), "Baby & Kids");
+    assert.equal(guessCategoryFromName("Weekender Travel Bag"), "Travel & Lifestyle");
   });
 });

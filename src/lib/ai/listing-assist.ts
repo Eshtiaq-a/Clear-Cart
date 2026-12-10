@@ -48,21 +48,66 @@ export function matchCategory(raw: string | undefined, fallbackName: string): st
 
 export function guessCategoryFromName(name: string): string {
   const lower = name.toLowerCase();
-  if (/(yogurt|bread|milk|fruit|veg|rice|oil|egg|food|grocery|mango|banana|apple)/.test(lower)) {
-    return "Groceries & Food";
-  }
-  if (/(shirt|jacket|pant|dress|fashion|cloth)/.test(lower)) {
-    return "Fashion & Clothing";
-  }
-  if (/(shoe|sneaker|boot)/.test(lower)) return "Shoes";
-  if (/(phone|iphone|samsung|mobile|pixel)/.test(lower)) return "Smartphones";
-  if (/(macbook|laptop|computer|notebook|imac|chromebook|surface)/.test(lower)) {
+
+  // 1. Specific electronics & computing devices before brand/food tokens (e.g. "Apple iPhone", "Samsung Monitor")
+  if (/\b(macbook|laptop|ideapad|thinkpad|chromebook|imac|desktop\s+pc|gaming\s+pc)\b/.test(lower)) {
     return "Laptops & Computers";
   }
-  if (/(serum|cream|beauty|lip|skin)/.test(lower)) return "Beauty & Personal Care";
-  if (/(earbud|charger|accessor|lamp|airpods)/.test(lower)) return "Accessories";
-  if (/(game|xbox|controller|console|playstation)/.test(lower)) return "Gaming";
-  if (/(tv|monitor|camera|headphone|tablet|ipad)/.test(lower)) return "Electronics";
+  if (/\b(iphone|smartphone|galaxy\s+[asm]\d+|pixel\s+\d+|redmi|oneplus|xiaomi|vivo|oppo|realme|mobile\s+phone|cell\s*phone)\b/.test(lower)) {
+    return "Smartphones";
+  }
+  if (/\b(tv|television|monitor|uhd|4k|oled|camera|dslr|headphones?|speaker|projector|ups|smart-ups|router|printer|tablet|ipad)\b/.test(lower)) {
+    return "Electronics";
+  }
+  if (/\b(xbox|playstation|ps5|ps4|nintendo|gaming|game\s+console|controller|joystick)\b/.test(lower)) {
+    return "Gaming";
+  }
+  if (/\b(earbuds?|airpods|charger|power\s*bank|usb-c|cable|adapter|phone\s+case|tripod)\b/.test(lower)) {
+    return "Accessories";
+  }
+
+  // 2. Cosmetics & baby care before food ingredients (e.g. "Olive Oil Hydrating Face Serum")
+  if (/\b(face\s+serum|serum|lip\s+balm|lipstick|cleanser|moisturizer|sunscreen|shampoo|conditioner|lotion|face\s+wash|skincare|skin\s+care|cosmetic|perfume|beauty|personal\s+care)\b/.test(lower)) {
+    return "Beauty & Personal Care";
+  }
+  if (/\b(baby|diapers?|pampers|stroller|pacifier|infant|toddler|kids?)\b/.test(lower)) {
+    return "Baby & Kids";
+  }
+
+  // 3. Kitchen appliances, footwear, apparel, sports, books, furniture, travel
+  if (/\b(air\s+fryer|blender|mixer|kettle|rice\s+cooker|pour-over|coffee\s+set|dripper|espresso|toaster|microwave|cookware|frying\s+pan|saucepan|kitchen)\b/.test(lower)) {
+    return "Kitchen & Appliances";
+  }
+  if (/\b(shoes?|sneakers?|boots?|sandals?|loafers?|heels?|footwear|trainers?)\b/.test(lower)) {
+    return "Shoes";
+  }
+  if (/\b(t-?shirts?|shirts?|jackets?|pants?|jeans|trousers?|dresses?|saree|kurti|panjabi|hoodies?|sweaters?|clothing|apparel)\b/.test(lower)) {
+    return "Fashion & Clothing";
+  }
+  if (/\b(yoga\s+mat|dumbbell|barbell|treadmill|gym|fitness|sports?|cricket|football|badminton|racket|bicycle)\b/.test(lower)) {
+    return "Sports & Fitness";
+  }
+  if (/\b(books?|novels?|textbooks?|stationery|pens?|pencils?|markers?|diaries|diary|journal)\b/.test(lower) || /বই|উপন্যাস/.test(name)) {
+    return "Books & Stationery";
+  }
+  if (/\b(chairs?|armchairs?|sofas?|couches?|wardrobes?|bookshel(?:f|ves)|dining\s+tables?|coffee\s+tables?|office\s+desks?|furniture)\b/.test(lower)) {
+    return "Furniture";
+  }
+  if (/\b(luggage|suitcases?|duffels?|travel\s+bags?|weekender|backpacks?|camping|tents?)\b/.test(lower)) {
+    return "Travel & Lifestyle";
+  }
+
+  // 4. Groceries & Food (with Bangladesh-specific staples and word boundaries)
+  if (/\b(yogurt|curd|doi|bread|loaf|milk|cheese|butter|ghee|fruit|fruits|mango|banana|apple|strawberr(?:y|ies)|berries|veg|vegetable|vegetables|rice|chal|dal|lentils?|oil|egg|eggs|fish|hilsa|ilish|rui|meat|chicken|beef|mutton|honey|tea|chocolate|cocoa|biscuits?|snacks?|noodles|spice|spices|masala|food|grocery|groceries|punnet)\b/.test(lower)) {
+    return "Groceries & Food";
+  }
+
+  // 5. Broad electronics/phone fallbacks when no specific item matched above
+  if (/\b(phone|mobile)\b/.test(lower)) return "Smartphones";
+  if (/\b(lamp|desk\s+lamp|electronics|computer|notebook|surface|samsung)\b/.test(lower)) {
+    return "Electronics";
+  }
+
   return "Home & Living";
 }
 
