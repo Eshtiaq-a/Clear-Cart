@@ -558,6 +558,13 @@ export async function executeProductionPipelineCase(
       totalPipelineMs,
     },
     memoryDeltaBytes,
+    moduleSources: {
+      listingAssist: listingAssist?.source ?? "none",
+      listingAssistFallbackReason: listingAssist?.fallbackReason ?? null,
+      priceFairness: priceFairness?.source ?? "none",
+      productRecognition: productRecognition?.source ?? "none",
+      productRecognitionFallbackReason: productRecognition?.fallbackReason ?? null,
+    },
   };
 }
 
@@ -944,8 +951,47 @@ export async function runClearCartEvaluation(
       return out;
     };
 
-    const suites: readonly EvalSuiteKind[] = ["core", "edge_stress"];
+    const suites: readonly EvalSuiteKind[] = ["core", "edge_stress", "robustness"];
     const difficulties: readonly EvalDifficulty[] = ["easy", "medium", "hard", "adversarial"];
+
+    const laGemini = results.filter((r) => r.capture.moduleSources.listingAssist === "gemini").length;
+    const laRules = results.filter((r) => r.capture.moduleSources.listingAssist === "rules").length;
+    const pfGemini = results.filter((r) => r.capture.moduleSources.priceFairness === "gemini").length;
+    const pfRules = results.filter((r) => r.capture.moduleSources.priceFairness === "rules").length;
+    const prGemini = results.filter((r) => r.capture.moduleSources.productRecognition === "gemini").length;
+    const prRules = results.filter((r) => r.capture.moduleSources.productRecognition === "rules").length;
+
+    const laReasons = [...new Set(
+      results
+        .map((r) => r.capture.moduleSources.listingAssistFallbackReason)
+        .filter((v): v is string => Boolean(v)),
+    )];
+    const prReasons = [...new Set(
+      results
+        .map((r) => r.capture.moduleSources.productRecognitionFallbackReason)
+        .filter((v): v is string => Boolean(v)),
+    )];
+
+    const geminiCallsSucceeded = laGemini + pfGemini + prGemini;
+    const geminiCallsAttempted = geminiActive
+      ? results.length
+        + results.filter((r) => r.capture.priceFairness?.label !== "blocked").length
+        + results.filter((r) => Boolean(r.capture.productRecognition && r.capture.moduleSources.productRecognition !== "none")).length
+      : 0;
+    const fallbackActivations = geminiActive
+      ? laRules
+        + results.filter(
+          (r) =>
+            r.capture.moduleSources.priceFairness === "rules"
+            && r.capture.priceFairness?.label !== "blocked",
+        ).length
+        + results.filter(
+          (r) =>
+            r.capture.moduleSources.productRecognition === "rules"
+            && Boolean(r.capture.moduleSources.productRecognitionFallbackReason)
+            && !/needs a product photo/i.test(r.capture.moduleSources.productRecognitionFallbackReason || ""),
+        ).length
+      : laRules + pfRules + prRules;
 
     const aggregate: AggregateEvalMetrics = {
       totalCases,
@@ -1002,6 +1048,28 @@ export async function runClearCartEvaluation(
       },
       bySuite: summarizeGroup(suites, (r, k) => r.suite === k),
       byDifficulty: summarizeGroup(difficulties, (r, k) => r.difficulty === k),
+      moduleTelemetry: {
+        listingAssist: {
+          total: results.length,
+          geminiCount: laGemini,
+          rulesCount: laRules,
+          fallbackReasons: laReasons,
+        },
+        priceFairness: {
+          total: results.length,
+          geminiCount: pfGemini,
+          rulesCount: pfRules,
+        },
+        productRecognition: {
+          total: results.length,
+          geminiCount: prGemini,
+          rulesCount: prRules,
+          fallbackReasons: prReasons,
+        },
+        geminiCallsAttempted,
+        geminiCallsSucceeded,
+        fallbackActivations,
+      },
     };
 
     const versions = computePipelineVersionHashes(workspaceRoot);

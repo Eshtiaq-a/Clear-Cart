@@ -13,7 +13,7 @@ import type {
 
 export type EvalDifficulty = "easy" | "medium" | "hard" | "adversarial";
 
-export type EvalSuiteKind = "core" | "edge_stress";
+export type EvalSuiteKind = "core" | "edge_stress" | "robustness";
 
 export type EvalScenarioCategory =
   | "short_perishable"
@@ -237,6 +237,13 @@ export type PipelineExecutionCapture = {
     totalPipelineMs: number;
   };
   memoryDeltaBytes: number;
+  moduleSources: {
+    listingAssist: "gemini" | "rules" | "none";
+    listingAssistFallbackReason: string | null;
+    priceFairness: "gemini" | "rules" | "none";
+    productRecognition: "gemini" | "rules" | "none";
+    productRecognitionFallbackReason: string | null;
+  };
 };
 
 export type NodeAccuracyMetrics = {
@@ -447,6 +454,14 @@ export type AggregateEvalMetrics = {
   };
   bySuite: Record<EvalSuiteKind, { count: number; passRate: number; meanScore100: number }>;
   byDifficulty: Record<EvalDifficulty, { count: number; passRate: number; meanScore100: number }>;
+  moduleTelemetry: {
+    listingAssist: { total: number; geminiCount: number; rulesCount: number; fallbackReasons: string[] };
+    priceFairness: { total: number; geminiCount: number; rulesCount: number };
+    productRecognition: { total: number; geminiCount: number; rulesCount: number; fallbackReasons: string[] };
+    geminiCallsAttempted: number;
+    geminiCallsSucceeded: number;
+    fallbackActivations: number;
+  };
 };
 
 export type EvalRunArtifact = {

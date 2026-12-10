@@ -88,6 +88,8 @@ export function renderMarkdownReport(
     `| Invalid Output Rate | **${pct(agg.performance.invalidOutputRate)}** |`,
     `| Failure / Exception Rate | **${pct(agg.performance.failureRate)}** |`,
     `| Local Rules Fallback Rate | **${pct(agg.performance.rulesFallbackRate)}** |`,
+    `| Gemini Calls Attempted / Succeeded | **${agg.moduleTelemetry.geminiCallsAttempted} / ${agg.moduleTelemetry.geminiCallsSucceeded}** |`,
+    `| Fallback Activations | **${agg.moduleTelemetry.fallbackActivations}** (Listing: ${agg.moduleTelemetry.listingAssist.rulesCount} rules / ${agg.moduleTelemetry.listingAssist.geminiCount} gemini; Fairness: ${agg.moduleTelemetry.priceFairness.rulesCount} rules / ${agg.moduleTelemetry.priceFairness.geminiCount} gemini; Recognition: ${agg.moduleTelemetry.productRecognition.rulesCount} rules / ${agg.moduleTelemetry.productRecognition.geminiCount} gemini) |`,
     "",
   );
 
@@ -136,6 +138,7 @@ export function renderMarkdownReport(
     "| --- | --- | --- | --- |",
     `| Core Suite | ${agg.bySuite.core.count} | ${pct(agg.bySuite.core.passRate)} | ${agg.bySuite.core.meanScore100.toFixed(1)} |`,
     `| Edge & Stress Suite | ${agg.bySuite.edge_stress.count} | ${pct(agg.bySuite.edge_stress.passRate)} | ${agg.bySuite.edge_stress.meanScore100.toFixed(1)} |`,
+    `| Robustness & Adversarial Suite | ${agg.bySuite.robustness.count} | ${pct(agg.bySuite.robustness.passRate)} | ${agg.bySuite.robustness.meanScore100.toFixed(1)} |`,
     `| Easy | ${agg.byDifficulty.easy.count} | ${pct(agg.byDifficulty.easy.passRate)} | ${agg.byDifficulty.easy.meanScore100.toFixed(1)} |`,
     `| Medium | ${agg.byDifficulty.medium.count} | ${pct(agg.byDifficulty.medium.passRate)} | ${agg.byDifficulty.medium.meanScore100.toFixed(1)} |`,
     `| Hard | ${agg.byDifficulty.hard.count} | ${pct(agg.byDifficulty.hard.passRate)} | ${agg.byDifficulty.hard.meanScore100.toFixed(1)} |`,
