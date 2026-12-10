@@ -81,4 +81,65 @@ describe("AI listing assist (rules fallback)", () => {
     assert.equal(guessCategoryFromName("LittleJoy Gentle Baby Diapers Size 4"), "Baby & Kids");
     assert.equal(guessCategoryFromName("Weekender Travel Bag"), "Travel & Lifestyle");
   });
+
+  it("handles expired use_by vs past_best_before without negative days or promotional safety claims", () => {
+    const expiredMilk = buildRuleBasedListingAssist({
+      name: "Pasteurized Fresh Farm Milk 1L",
+      original_price: 120,
+      stock: 6,
+      expiry_date: "2020-01-01",
+      date_type: "use_by",
+    });
+    assert.doesNotMatch(expiredMilk.description, /-\d+\s+days?\s+left/i);
+    assert.doesNotMatch(expiredMilk.description, /still quality/i);
+    assert.match(expiredMilk.description, /not eligible for sale/i);
+
+    const pastBestBefore = buildRuleBasedListingAssist({
+      name: "Swiss Dark Chocolate Box 250g",
+      category: "Groceries & Food",
+      original_price: 950,
+      stock: 10,
+      expiry_date: "2020-01-01",
+      date_type: "best_before",
+    });
+    assert.doesNotMatch(pastBestBefore.description, /-\d+\s+days?\s+left/i);
+    assert.doesNotMatch(pastBestBefore.description, /still quality/i);
+    assert.match(pastBestBefore.description, /past best-before/i);
+  });
+
+  it("uses category-appropriate copy and rejects empty product names without fabricated pitches", () => {
+    const shirt = buildRuleBasedListingAssist({
+      name: "Classic Cotton Shirt",
+      category: "Fashion & Clothing",
+      original_price: 1200,
+      stock: 10,
+    });
+    assert.doesNotMatch(shirt.description, /surplus gadgets/i);
+    assert.match(shirt.description, /apparel/i);
+
+    const empty = buildRuleBasedListingAssist({
+      name: "   ",
+      original_price: 0,
+      stock: 0,
+    });
+    assert.ok(empty.quality_flags.some((flag) => /too short/i.test(flag)));
+    assert.doesNotMatch(empty.description, /surplus clearance listing for shoppers in Dhaka/i);
+  });
+
+  it("matches Bangla and mixed Bangla-English product titles in descriptionMentionsProduct", () => {
+    assert.equal(
+      descriptionMentionsProduct(
+        "বাংলা বেস্টসেলার বই সেট — ঢাকার পাঠকদের জন্য বিশেষ ছাড়।",
+        "বাংলা বেস্টসেলার বই সেট",
+      ),
+      true,
+    );
+    assert.equal(
+      descriptionMentionsProduct(
+        "প্রিমিয়াম গ্রিক ইয়োগার্ট (Greek Yogurt 500g) ডেইলি ক্লিয়ারেন্স।",
+        "Greek Yogurt 500g",
+      ),
+      true,
+    );
+  });
 });

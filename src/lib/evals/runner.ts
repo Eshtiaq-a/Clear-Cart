@@ -374,6 +374,7 @@ export async function executeProductionPipelineCase(
       stock: testCase.input.stock,
       stock_unit: testCase.input.stock_unit,
       expiry_date: materializedExpiryDate,
+      date_type: testCase.input.date_type ?? null,
       demand_level: testCase.input.demand_level,
     });
   } catch (error) {

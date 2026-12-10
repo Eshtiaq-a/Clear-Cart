@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
       stock: body.stock === "" || body.stock == null ? undefined : Number(body.stock),
       stock_unit: body.stock_unit === "kg" ? "kg" : "piece",
       expiry_date: typeof body.expiry_date === "string" ? body.expiry_date : null,
+      date_type: typeof body.date_type === "string" ? body.date_type : null,
       demand_level: typeof body.demand_level === "string" ? body.demand_level : undefined,
     });
 

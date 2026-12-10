@@ -9,6 +9,7 @@ export type ListingAssistInput = {
   stock?: number;
   stock_unit?: "piece" | "kg";
   expiry_date?: string | null;
+  date_type?: "best_before" | "use_by" | string | null;
   demand_level?: string;
 };
 
@@ -125,13 +126,13 @@ function isFoodCategory(category: string): boolean {
   return FOOD_CATEGORIES.has(category);
 }
 
-/** Reject Gemini copy that does not mention the product name. */
+/** Reject Gemini copy that does not mention the product name (Unicode/Bangla-aware). */
 export function descriptionMentionsProduct(description: string, name: string): boolean {
   const cleanedName = name.trim().toLowerCase();
   if (!cleanedName) return false;
   const desc = description.toLowerCase();
   if (desc.includes(cleanedName)) return true;
-  const tokens = cleanedName.split(/[^a-z0-9]+/).filter((token) => token.length > 2);
+  const tokens = cleanedName.split(/[^\p{L}\p{N}]+/u).filter((token) => token.length >= 2);
   if (tokens.length === 0) return false;
   const hits = tokens.filter((token) => desc.includes(token)).length;
   return hits >= Math.min(2, tokens.length);
@@ -193,53 +194,46 @@ export function sanitizeListingAssistResult(
   };
 }
 
+const ELECTRONICS_CATEGORIES = new Set([
+  "Electronics",
+  "Smartphones",
+  "Laptops & Computers",
+  "Accessories",
+  "Gaming",
+]);
+
+function categoryCloser(category: string): string {
+  if (isFoodCategory(category)) {
+    return "Inspected for sale on Clear Cart so good products get used instead of wasted.";
+  }
+  if (ELECTRONICS_CATEGORIES.has(category)) {
+    return "Listed on Clear Cart so surplus electronics and devices get a second chance instead of sitting unsold.";
+  }
+  if (category === "Fashion & Clothing" || category === "Shoes") {
+    return "Listed on Clear Cart so surplus apparel and footwear reach shoppers at clearance value.";
+  }
+  if (category === "Books & Stationery") {
+    return "Listed on Clear Cart so surplus books and stationery reach readers at clearance value.";
+  }
+  if (category === "Furniture" || category === "Home & Living" || category === "Kitchen & Appliances") {
+    return "Listed on Clear Cart so surplus home and living essentials reach households at clearance value.";
+  }
+  return "Listed on Clear Cart so surplus stock reaches shoppers at clearance value.";
+}
+
 export function buildRuleBasedListingAssist(
   input: ListingAssistInput,
   fallbackReason?: string,
 ): ListingAssistResult {
-  const name = input.name.trim() || "Clearance product";
-  const category = matchCategory(input.category, name);
+  const rawName = input.name.trim();
+  const category = matchCategory(input.category, rawName || "product");
   const days = daysToExpiry(input.expiry_date);
   const stock = Number(input.stock);
   const unit = input.stock_unit === "kg" ? "kg" : "pieces";
   const price = Number(input.original_price);
   const food = isFoodCategory(category);
-
-  const urgency = food
-    ? (
-      days === null
-        ? "Surplus clearance stock ready for a second chance."
-        : days <= 2
-          ? `Best before soon — only ${days} day${days === 1 ? "" : "s"} left, still quality.`
-          : days <= 7
-            ? `Near-expiry deal with ${days} days left — great value if used promptly.`
-            : `Still good for everyday use, with ${days} days before expiry.`
-    )
-    : (
-      days === null
-        ? "Surplus / open-box clearance stock from a verified seller channel."
-        : `Clearance window open for ${days} more day${days === 1 ? "" : "s"} — priced to move before the listing ends.`
-    );
-
-  const stockLine = Number.isFinite(stock) && stock > 0
-    ? `Available now: ${stock} ${unit}.`
-    : "Limited clearance quantity.";
-
-  const priceLine = Number.isFinite(price) && price > 0
-    ? `Listed from an original market price of ৳${Math.round(price)}.`
-    : "";
-
-  const opener = food
-    ? `${name} — surplus / near-expiry stock rescued for shoppers in Dhaka.`
-    : `${name} — surplus clearance listing for shoppers in Dhaka.`;
-
-  const closer = food
-    ? "Inspected for sale on Clear Cart so good products get used instead of wasted."
-    : "Listed on Clear Cart so surplus gadgets and stock get a second chance instead of sitting unsold.";
-
-  const description = [opener, urgency, stockLine, priceLine, closer]
-    .filter(Boolean)
-    .join(" ");
+  const isPastBestBefore = days !== null && days < 0 && input.date_type === "best_before";
+  const isHardExpired = days !== null && days < 0 && !isPastBestBefore;
 
   const quality_flags: string[] = [];
   if (!input.expiry_date) {
@@ -249,8 +243,10 @@ export function buildRuleBasedListingAssist(
         : "Add a season-end / listing end date so pricing AI can discount on time.",
     );
   }
-  if (days !== null && days < 0) {
+  if (isHardExpired) {
     quality_flags.push("Expiry/listing end date is already past — this listing should be blocked.");
+  } else if (isPastBestBefore) {
+    quality_flags.push("Past best-before date — list only with a clear quality notice.");
   }
   if (!Number.isFinite(price) || price <= 0) {
     quality_flags.push("Set a clear original price for fair discounting.");
@@ -258,19 +254,12 @@ export function buildRuleBasedListingAssist(
   if (!Number.isFinite(stock) || stock <= 0) {
     quality_flags.push("Stock looks empty — buyers need a remaining quantity.");
   }
-  if (name.length < 3) {
+  if (rawName.length < 3) {
     quality_flags.push("Product name is too short for a trustworthy listing.");
   }
   if (fallbackReason) {
     quality_flags.unshift(fallbackReason);
   }
-
-  const demand_level =
-    days !== null && days <= 3
-      ? "high"
-      : Number.isFinite(stock) && stock > 20
-        ? "low"
-        : "medium";
 
   const listing_tips = food
     ? [
@@ -279,10 +268,69 @@ export function buildRuleBasedListingAssist(
       "Set a price floor so AI discounts never go below your minimum.",
     ]
     : [
-      "Use a clear photo of the actual device/box.",
+      "Use a clear photo of the actual item/box.",
       "Mention condition (new / open-box / used), warranty, and accessories included.",
       "Set a price floor so AI discounts never go below your minimum.",
     ];
+
+  // Empty/whitespace product names must not fabricate a synthetic marketplace pitch.
+  if (!rawName) {
+    return {
+      description: "Incomplete listing: enter a clear product title, price, and available stock before publishing.",
+      suggested_category: category,
+      demand_level: "low",
+      listing_tips,
+      quality_flags,
+      source: "rules",
+      fallbackReason,
+    };
+  }
+
+  const urgency = (() => {
+    if (isHardExpired) {
+      const pastDays = Math.abs(days!);
+      return `Expired (${pastDays} day${pastDays === 1 ? "" : "s"} past labelled date) — not eligible for sale.`;
+    }
+    if (isPastBestBefore) {
+      const pastDays = Math.abs(days!);
+      return `Past best-before date (${pastDays} day${pastDays === 1 ? "" : "s"} past) — review item quality before purchase.`;
+    }
+    if (food) {
+      if (days === null) return "Surplus clearance stock ready for a second chance.";
+      if (days <= 2) return `Best before soon — only ${days} day${days === 1 ? "" : "s"} left.`;
+      if (days <= 7) return `Near-expiry deal with ${days} days left — great value if used promptly.`;
+      return `Still good for everyday use, with ${days} days before expiry.`;
+    }
+    if (days === null) return "Surplus / open-box clearance stock from a verified seller channel.";
+    return `Clearance window open for ${days} more day${days === 1 ? "" : "s"} — priced to move before the listing ends.`;
+  })();
+
+  const stockLine = Number.isFinite(stock) && stock > 0
+    ? `Available now: ${stock} ${unit}.`
+    : "Currently out of stock.";
+
+  const priceLine = Number.isFinite(price) && price > 0
+    ? `Listed from an original market price of ৳${Math.round(price)}.`
+    : "";
+
+  const opener = isHardExpired
+    ? `${rawName} — expired listing (blocked from sale).`
+    : food
+      ? `${rawName} — surplus / near-expiry stock rescued for shoppers in Dhaka.`
+      : `${rawName} — surplus clearance listing for shoppers in Dhaka.`;
+
+  const closer = isHardExpired ? "" : categoryCloser(category);
+
+  const description = [opener, urgency, stockLine, priceLine, closer]
+    .filter(Boolean)
+    .join(" ");
+
+  const demand_level =
+    days !== null && days <= 3
+      ? "high"
+      : Number.isFinite(stock) && stock > 20
+        ? "low"
+        : "medium";
 
   return {
     description,
