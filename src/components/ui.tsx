@@ -40,7 +40,7 @@ export function Card({
 export function Icon({
   name,
   size = 20,
-}: { name: "search" | "heart" | "bag" | "orders" | "arrow" | "leaf" | "spark";
+}: { name: "search" | "heart" | "bag" | "orders" | "arrow" | "leaf" | "spark" | "chevron-left" | "chevron-right";
   size?: number;
 }) {
   const paths = {
@@ -51,6 +51,8 @@ export function Icon({
     arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
     leaf: <><path d="M20 4C10 4 5 8 5 14c0 3 2 5 5 5 6 0 10-5 10-15Z" /><path d="M4 20c3-5 7-8 13-11" /></>,
     spark: <path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Z" />,
+    "chevron-left": <path d="m14 6-6 6 6 6" />,
+    "chevron-right": <path d="m10 6 6 6-6 6" />,
   };
   return (
     <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">

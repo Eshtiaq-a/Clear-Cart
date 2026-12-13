@@ -11,9 +11,9 @@ import {
   TrustBar,
 } from "@/components/marketplace";
 import {
-  FeaturedProducts,
-  FeaturedProductsSkeleton,
-} from "@/components/featured-products";
+  HorizontalProductCarousel,
+  HorizontalProductCarouselSkeleton,
+} from "@/components/horizontal-product-carousel";
 import {
   HomeImpactStats,
   HomeImpactStatsSkeleton,
@@ -21,42 +21,46 @@ import {
 import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
 import { getPlatformImpactSummary } from "@/lib/platform-impact";
 
+const categoryRank: Record<string, number> = {
+  "Groceries & Food": 0,
+  "Fashion & Clothing": 1,
+  Shoes: 2,
+};
+
+function productRank(product: { category: string }) {
+  return categoryRank[product.category] ?? 99;
+}
+
 async function HomeCatalogSections() {
   await connection();
 
-  let products = [] as Awaited<ReturnType<typeof getPublicCatalog>>["products"];
-  let hardError = "";
+  let products: Awaited<ReturnType<typeof getPublicCatalog>>["products"] = [];
 
   try {
     const catalog = await getPublicCatalog();
     products = catalog.products
       .filter((product) => isPublicCatalogProduct(product))
       .filter((product) => product.status !== "sold-out");
-    if (products.length === 0 && catalog.error) {
-      hardError = "Unable to load featured products right now.";
-    }
   } catch (caught) {
     console.error("Homepage catalog load failed:", caught);
-    hardError = "Unable to load featured products right now.";
     products = [];
   }
 
-  const featuredProducts = products;
+  const carouselProducts = [...products].sort((a, b) => {
+    const rankDifference = productRank(a) - productRank(b);
+    if (rankDifference !== 0) return rankDifference;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 
   return (
-    <>
-      <section className="products-section container">
-        <SectionHeading
-          eyebrow="Available now"
-          title="All products"
-          action="See all products"
-        />
-        <FeaturedProducts
-          initialProducts={featuredProducts}
-          initialError={hardError}
-        />
-      </section>
-    </>
+    <section className="products-section container">
+      <HorizontalProductCarousel
+        eyebrow="Available now"
+        title="All products"
+        action="See all products"
+        products={carouselProducts}
+      />
+    </section>
   );
 }
 
@@ -157,12 +161,7 @@ export default function Home() {
       <Suspense
         fallback={
           <section className="products-section container">
-            <SectionHeading
-              eyebrow="Available now"
-              title="All products"
-              action="See all products"
-            />
-            <FeaturedProductsSkeleton />
+            <HorizontalProductCarouselSkeleton />
           </section>
         }
       >
