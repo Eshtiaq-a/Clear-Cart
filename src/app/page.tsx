@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Badge, Icon } from "@/components/ui";
 import {
   CategoryRail,
-  FlashDeals,
   SectionHeading,
   SellerCta,
   SiteFooter,
@@ -40,15 +39,14 @@ async function HomeCatalogSections() {
     products = [];
   }
 
-  const featuredProducts = products.slice(0, 4);
-  const flashProducts = products;
+  const featuredProducts = products;
 
   return (
     <>
       <section className="products-section container">
         <SectionHeading
           eyebrow="Available now"
-          title="Featured discounts"
+          title="All products"
           action="See all products"
         />
         <FeaturedProducts
@@ -56,7 +54,6 @@ async function HomeCatalogSections() {
           initialError={hardError}
         />
       </section>
-      <FlashDeals products={flashProducts} />
     </>
   );
 }
@@ -160,7 +157,7 @@ export default function Home() {
           <section className="products-section container">
             <SectionHeading
               eyebrow="Available now"
-              title="Featured discounts"
+              title="All products"
               action="See all products"
             />
             <FeaturedProductsSkeleton />

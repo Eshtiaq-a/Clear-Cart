@@ -24,8 +24,8 @@ export function FeaturedProducts({
   /** Hard failure with no products to show. Soft fallback notices are not surfaced. */
   initialError?: string;
 }) {
-  const [products, setProducts] = useState(
-    () => initialProducts.filter((product) => isPublicCatalogProduct(product)).slice(0, 4),
+  const [products, setProducts] = useState(() =>
+    initialProducts.filter((product) => isPublicCatalogProduct(product)),
   );
   const [error, setError] = useState(initialError);
   const [loading, setLoading] = useState(false);
@@ -48,9 +48,7 @@ export function FeaturedProducts({
       if (!Array.isArray(data)) {
         throw new Error("Unexpected product response.");
       }
-      const next = (data as Product[])
-        .filter((product) => isPublicCatalogProduct(product))
-        .slice(0, 4);
+      const next = (data as Product[]).filter((product) => isPublicCatalogProduct(product));
       setProducts(next);
     } catch (caught) {
       console.error("Featured products retry failed:", caught);
