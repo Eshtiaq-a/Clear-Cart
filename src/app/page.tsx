@@ -20,6 +20,7 @@ import {
 } from "@/components/home-impact-stats";
 import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
 import { getPlatformImpactSummary } from "@/lib/platform-impact";
+import type { Product } from "@/data/products";
 
 const categoryRank: Record<string, number> = {
   "Groceries & Food": 0,
@@ -29,6 +30,68 @@ const categoryRank: Record<string, number> = {
 
 function productRank(product: { category: string }) {
   return categoryRank[product.category] ?? 99;
+}
+
+function daysUntilExpiry(expiryDate?: string | null) {
+  if (!expiryDate) return Number.POSITIVE_INFINITY;
+  const expiry = new Date(`${expiryDate}T23:59:59.000Z`);
+  const now = new Date();
+  return Math.floor((expiry.getTime() - now.getTime()) / 86_400_000);
+}
+
+function isLowStock(product: Product) {
+  const threshold = product.stockUnit === "kg" ? 2 : 5;
+  return product.remainingStock <= threshold;
+}
+
+function isSpotlightProduct(product: Product) {
+  if (product.status === "sold-out" || product.remainingStock <= 0) return false;
+  if (product.name.toLowerCase().includes("smoke test")) return false;
+  return true;
+}
+
+function buildHomeSections(products: Product[]) {
+  const available = products.filter(isSpotlightProduct);
+
+  const newlyAdded = [...available]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 12);
+
+  const goingOutFast = [...available]
+    .map((product) => {
+      const days = daysUntilExpiry(product.expiryDate);
+      return {
+        product,
+        days,
+        isFood: product.category === "Groceries & Food",
+        lowStock: isLowStock(product),
+        highDemand: product.demand_level === "high",
+      };
+    })
+    .filter(
+      ({ days, isFood, lowStock, highDemand }) =>
+        (isFood && Number.isFinite(days) && days <= 14) ||
+        lowStock ||
+        highDemand,
+    )
+    .sort((a, b) => {
+      if (a.isFood !== b.isFood) return a.isFood ? -1 : 1;
+      const aDays = Number.isFinite(a.days) ? a.days : 9999;
+      const bDays = Number.isFinite(b.days) ? b.days : 9999;
+      if (aDays !== bDays) return aDays - bDays;
+      if (a.lowStock !== b.lowStock) return a.lowStock ? -1 : 1;
+      return a.product.remainingStock - b.product.remainingStock;
+    })
+    .slice(0, 12)
+    .map(({ product }) => product);
+
+  const allProducts = [...available].sort((a, b) => {
+    const rankDifference = productRank(a) - productRank(b);
+    if (rankDifference !== 0) return rankDifference;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+
+  return { newlyAdded, goingOutFast, allProducts };
 }
 
 async function HomeCatalogSections() {
@@ -46,21 +109,38 @@ async function HomeCatalogSections() {
     products = [];
   }
 
-  const carouselProducts = [...products].sort((a, b) => {
-    const rankDifference = productRank(a) - productRank(b);
-    if (rankDifference !== 0) return rankDifference;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
+  const { newlyAdded, goingOutFast, allProducts } = buildHomeSections(products);
 
   return (
-    <section className="products-section container">
-      <HorizontalProductCarousel
-        eyebrow="Available now"
-        title="All products"
-        action="See all products"
-        products={carouselProducts}
-      />
-    </section>
+    <>
+      <section className="products-section container">
+        <HorizontalProductCarousel
+          eyebrow="Newly added"
+          title="Fresh drops, zero waste."
+          note="Just-listed bakery, fruit and fashion — new to Clear Cart."
+          action="See all products"
+          products={newlyAdded}
+        />
+      </section>
+      <section className="products-section container">
+        <HorizontalProductCarousel
+          eyebrow="Going out fast"
+          title="Before they're gone."
+          note="Near-expiry food and low-stock picks — grab them before the clock runs out."
+          action="See all products"
+          products={goingOutFast}
+        />
+      </section>
+      <section className="products-section container">
+        <HorizontalProductCarousel
+          eyebrow="Available now"
+          title="Every deal in one place"
+          note="The full catalog, from fresh food to fashion and home."
+          action="See all products"
+          products={allProducts}
+        />
+      </section>
+    </>
   );
 }
 
@@ -160,9 +240,26 @@ export default function Home() {
       </section>
       <Suspense
         fallback={
-          <section className="products-section container">
-            <HorizontalProductCarouselSkeleton />
-          </section>
+          <>
+            <section className="products-section container">
+              <HorizontalProductCarouselSkeleton
+                eyebrow="Newly added"
+                title="Fresh drops, zero waste."
+              />
+            </section>
+            <section className="products-section container">
+              <HorizontalProductCarouselSkeleton
+                eyebrow="Going out fast"
+                title="Before they're gone."
+              />
+            </section>
+            <section className="products-section container">
+              <HorizontalProductCarouselSkeleton
+                eyebrow="Available now"
+                title="Every deal in one place"
+              />
+            </section>
+          </>
         }
       >
         <HomeCatalogSections />

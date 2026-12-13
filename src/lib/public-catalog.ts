@@ -46,7 +46,7 @@ export async function getPublicCatalog(options?: {
   limit?: number;
 }): Promise<PublicCatalogResult> {
   const category = options?.category?.trim() || null;
-  const limit = Math.min(50, Math.max(1, options?.limit ?? 50));
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 100));
 
   try {
     const { url, anonKey } = getPublicSupabaseConfig();

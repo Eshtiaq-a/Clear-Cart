@@ -10,6 +10,7 @@ export function HorizontalProductCarousel({
   products,
   eyebrow,
   title,
+  note,
   action,
   href = "/search",
   emptyTitle = "No products yet",
@@ -18,6 +19,7 @@ export function HorizontalProductCarousel({
   products: readonly Product[];
   eyebrow: string;
   title: string;
+  note?: string;
   action?: string;
   href?: string;
   emptyTitle?: string;
@@ -86,6 +88,7 @@ export function HorizontalProductCarousel({
         <div>
           <p className="eyebrow">{eyebrow}</p>
           <h2>{title}</h2>
+          {note ? <p className="carousel-note">{note}</p> : null}
         </div>
         <div className="horizontal-carousel-actions">
           {action && (
@@ -132,13 +135,19 @@ export function HorizontalProductCarousel({
   );
 }
 
-export function HorizontalProductCarouselSkeleton() {
+export function HorizontalProductCarouselSkeleton({
+  eyebrow = "Available now",
+  title = "All products",
+}: {
+  eyebrow?: string;
+  title?: string;
+}) {
   return (
     <div className="horizontal-carousel" aria-busy="true" aria-label="Loading products">
       <div className="horizontal-carousel-header">
         <div>
-          <p className="eyebrow">Available now</p>
-          <h2>All products</h2>
+          <p className="eyebrow">{eyebrow}</p>
+          <h2>{title}</h2>
         </div>
       </div>
       <div className="horizontal-product-track">
