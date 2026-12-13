@@ -56,7 +56,7 @@ export function HorizontalProductCarousel({
     const card = track.querySelector<HTMLElement>("[data-carousel-card]");
     const gap = 18;
     const width = (card?.getBoundingClientRect().width ?? 280) + gap;
-    track.scrollBy({ left: direction * width * 3, behavior: "smooth" });
+    track.scrollBy({ left: direction * width * 3, behavior: "auto" });
   }
 
   if (products.length === 0) {
