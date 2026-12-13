@@ -30,8 +30,8 @@ export function HorizontalProductCarousel({
   const updateButtons = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
-    setCanScrollLeft(track.scrollLeft > 4);
-    setCanScrollRight(track.scrollLeft + track.clientWidth < track.scrollWidth - 4);
+    setCanScrollLeft(track.scrollLeft > 2);
+    setCanScrollRight(track.scrollLeft + track.clientWidth < track.scrollWidth - 2);
   }, []);
 
   useEffect(() => {
@@ -57,6 +57,7 @@ export function HorizontalProductCarousel({
     const gap = 18;
     const width = (card?.getBoundingClientRect().width ?? 280) + gap;
     track.scrollBy({ left: direction * width * 3, behavior: "auto" });
+    updateButtons();
   }
 
   if (products.length === 0) {
