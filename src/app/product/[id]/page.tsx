@@ -16,6 +16,11 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     let active = true;
 
     async function loadProduct() {
+      setProduct(null);
+      setRelated([]);
+      setError("");
+      setIsLoading(true);
+
       try {
         const response = await fetch(`/api/products/${id}`);
         if (response.status === 404) {
@@ -68,7 +73,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
       ) : error ? (
         <section className="container page-section"><div className="empty-state" role="alert"><strong>Product unavailable</strong><span>{error}</span></div></section>
       ) : product ? (
-        <ProductDetail product={product} related={related} />
+        <ProductDetail key={id} product={product} related={related} />
       ) : null}
     </MarketplaceShell>
   );
