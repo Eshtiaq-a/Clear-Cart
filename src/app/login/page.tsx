@@ -80,6 +80,11 @@ function LoginForm() {
           {isSubmitting ? "Logging in..." : "Log in"}
         </button>
       </form>
+      <p className="auth-note">
+        Using two accounts at once? Browsers share login cookies across tabs, so a new login
+        updates the account in every tab. For simultaneous accounts, use separate browser
+        profiles.
+      </p>
       <p className="auth-switch">
         Don&apos;t have an account? <Link href="/signup">Create a new account</Link>
       </p>

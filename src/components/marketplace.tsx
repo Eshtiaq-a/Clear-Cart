@@ -221,7 +221,17 @@ export function SiteHeader() {
       loadUser();
     });
 
-    return () => subscription.unsubscribe();
+    function refreshOnFocus() {
+      if (!document.hidden) loadUser();
+    }
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
   }, []);
 
   async function handleLogout() {
@@ -233,6 +243,14 @@ export function SiteHeader() {
     }
     setAccountMenuOpen(false);
     router.replace("/");
+    router.refresh();
+  }
+
+  async function handleSwitchAccount() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    setAccountMenuOpen(false);
+    router.replace("/login");
     router.refresh();
   }
 
@@ -296,6 +314,9 @@ export function SiteHeader() {
                       {isSuperAdmin ? "Super admin" : "Admin"}
                     </Link>
                   )}
+                  <button type="button" role="menuitem" onClick={handleSwitchAccount}>
+                    Switch account
+                  </button>
                   <button type="button" role="menuitem" onClick={handleLogout}>Log out</button>
                 </div>
               )}
