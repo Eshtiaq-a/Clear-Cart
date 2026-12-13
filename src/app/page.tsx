@@ -29,7 +29,9 @@ async function HomeCatalogSections() {
 
   try {
     const catalog = await getPublicCatalog();
-    products = catalog.products.filter((product) => isPublicCatalogProduct(product));
+    products = catalog.products
+      .filter((product) => isPublicCatalogProduct(product))
+      .filter((product) => product.status !== "sold-out");
     if (products.length === 0 && catalog.error) {
       hardError = "Unable to load featured products right now.";
     }
