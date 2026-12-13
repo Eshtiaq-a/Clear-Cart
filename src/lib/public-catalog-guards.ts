@@ -5,6 +5,7 @@ import { assessExpiryTransparency } from "./expiry-transparency.ts";
 export function isPublicCatalogProduct(product: Product, now = new Date()): boolean {
   const name = product.name?.trim();
   if (!name) return false;
+  if (name.toLowerCase().includes("smoke test")) return false;
   if (!(product.currentPrice > 0)) return false;
   if (!(product.originalPrice > 0)) return false;
   if (product.originalPrice < product.currentPrice) return false;
