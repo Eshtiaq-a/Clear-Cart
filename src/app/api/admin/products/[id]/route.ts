@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/lib/admin-permissions";
 import { requireAdmin } from "@/lib/authz";
+import { revalidateCatalogCache } from "@/lib/cache-tags";
 
 export async function PATCH(
   request: NextRequest,
@@ -33,6 +34,7 @@ export async function PATCH(
       return NextResponse.json({ error: error.message || "Unable to update product" }, { status: 400 });
     }
 
+    revalidateCatalogCache();
     return NextResponse.json(data);
   } catch (error) {
     console.error("Admin product PATCH error:", error);

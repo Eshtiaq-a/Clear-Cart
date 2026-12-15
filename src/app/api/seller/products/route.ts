@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
+import { revalidateCatalogCache } from "@/lib/cache-tags";
 import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
 import { safeDatabaseError, validatePublishableListing } from "@/lib/listing-validation";
 import { isAllowedProductImageUrl, resolveProductImageUrl } from "@/lib/product-image";
@@ -266,6 +267,7 @@ export async function POST(request: NextRequest) {
     // /api/seller/products handler on Vercel (HTTP 500, empty body).
     // Use `npm run backfill:embeddings` when recommendations need refresh.
 
+    revalidateCatalogCache();
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("Unexpected seller product create error:", error);

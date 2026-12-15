@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
+import { revalidateCatalogCache } from "@/lib/cache-tags";
 import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
@@ -207,9 +208,11 @@ export async function PATCH(
         console.error("Seller product update error:", error, legacy.error);
         return NextResponse.json({ error: "Unable to update product" }, { status: 500 });
       }
+      revalidateCatalogCache();
       return NextResponse.json(legacy.data);
     }
 
+    revalidateCatalogCache();
     return NextResponse.json(data);
   } catch (error) {
     console.error("Unexpected seller product update error:", error);
@@ -262,9 +265,11 @@ export async function DELETE(
           { status: 500 },
         );
       }
+      revalidateCatalogCache();
       return NextResponse.json({ id, deleted: true });
     }
 
+    revalidateCatalogCache();
     return NextResponse.json({ ...(data as object), deleted: true });
   } catch (error) {
     console.error("Unexpected seller product delete error:", error);

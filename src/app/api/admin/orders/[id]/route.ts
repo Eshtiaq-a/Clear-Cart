@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/authz";
+import { revalidateOrderAndCatalogCache } from "@/lib/cache-tags";
 
 export async function PATCH(
   request: NextRequest,
@@ -27,6 +28,7 @@ export async function PATCH(
       return NextResponse.json({ error: error.message || "Unable to update order" }, { status: 400 });
     }
 
+    revalidateOrderAndCatalogCache();
     return NextResponse.json(data);
   } catch (error) {
     console.error("Admin order PATCH error:", error);

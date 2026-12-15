@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { cacheLife, cacheTag } from "next/cache";
 import { Badge, Icon } from "@/components/ui";
 import {
   CategoryRail,
@@ -20,9 +20,10 @@ import {
 } from "@/components/home-impact-stats";
 import { EndingSoonLabel } from "@/components/ending-soon-label";
 import { HomePersonalRails } from "@/components/home-personal";
+import { CACHE_TAGS } from "@/lib/cache-tags";
+import { getCachedPlatformImpact, getCachedPublicCatalog } from "@/lib/cached-marketplace";
 import { selectEndingSoon } from "@/lib/ending-soon";
-import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
-import { getPlatformImpactSummary } from "@/lib/platform-impact";
+import { isPublicCatalogProduct } from "@/lib/public-catalog-guards";
 import type { Product } from "@/data/products";
 
 const categoryRank: Record<string, number> = {
@@ -98,12 +99,14 @@ function buildHomeSections(products: Product[]) {
 }
 
 async function HomeCatalogSections() {
-  await connection();
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.catalog);
 
-  let products: Awaited<ReturnType<typeof getPublicCatalog>>["products"] = [];
+  let products: Awaited<ReturnType<typeof getCachedPublicCatalog>>["products"] = [];
 
   try {
-    const catalog = await getPublicCatalog();
+    const catalog = await getCachedPublicCatalog({ limit: 140 });
     products = catalog.products
       .filter((product) => isPublicCatalogProduct(product))
       .filter((product) => product.status !== "sold-out");
@@ -181,9 +184,11 @@ async function HomeCatalogSections() {
 }
 
 async function HomeImpactSection() {
-  await connection();
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.platformImpact);
 
-  const impact = await getPlatformImpactSummary();
+  const impact = await getCachedPlatformImpact();
 
   return (
     <section className="impact-section container">

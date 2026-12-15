@@ -11,7 +11,7 @@ import { ProductGrid } from "./page-shell";
 
 type SortOption = "recommended" | "price-low" | "price-high" | "discount" | "newest";
 
-export function SearchResults() {
+export function SearchResults({ initialCatalog }: { initialCatalog?: readonly Product[] } = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const initialCategory = params.get("category") ?? "All Deals";
@@ -22,11 +22,16 @@ export function SearchResults() {
   const [maxPrice, setMaxPrice] = useState(params.get("maxPrice") ?? "");
   const [minDiscount, setMinDiscount] = useState(params.get("discount") ?? "");
   const [availability, setAvailability] = useState<"all" | "in-stock" | "sold-out">((params.get("availability") as "all" | "in-stock" | "sold-out") || "all");
-  const [catalog, setCatalog] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [catalog, setCatalog] = useState<Product[]>(() => (initialCatalog ? [...initialCatalog] : []));
+  const [isLoading, setIsLoading] = useState(!initialCatalog);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
+    if (initialCatalog) {
+      setCatalog([...initialCatalog]);
+      setIsLoading(false);
+      return;
+    }
     let active = true;
 
     async function loadCatalog() {

@@ -1,5 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { assessPriceFairness, buildRuleBasedPriceFairness } from "@/lib/ai/price-fairness";
+import { getAiStatus } from "@/lib/ai/provider";
+import { withAiResponseCache } from "@/lib/ai/response-cache";
 import { requireAuthenticated } from "@/lib/authz";
 import { clientRateKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -8,17 +10,15 @@ export const maxDuration = 30;
 
 export async function POST(request: NextRequest) {
   try {
-    // Ensure GEMINI_API_KEY is read at request time, not build/prerender time.
-    // Left intentionally unauthenticated so product detail pages can show fairness
-    // to shoppers; listing-assist remains seller-gated.
     await connection();
     const authz = await requireAuthenticated();
     const limit = rateLimit(
       clientRateKey(request, authz.ok ? `price-fairness:${authz.user.id}` : "price-fairness"),
-      authz.ok ? 20 : 40,
+      authz.ok ? 40 : 60,
       60_000,
     );
     if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
+
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "Product";
     const originalPrice = Number(body?.original_price);
@@ -44,12 +44,33 @@ export async function POST(request: NextRequest) {
         ? null
         : Number(body.price_floor),
     };
-    // Shoppers get the deterministic verdict. Only a signed-in user can spend a Gemini call.
-    const result = authz.ok
-      ? await assessPriceFairness(input)
-      : buildRuleBasedPriceFairness(input);
 
-    return NextResponse.json(result);
+    const aiStatus = getAiStatus();
+    const mode = authz.ok ? aiStatus.provider : "rules";
+    const { value, cached, latencyMs, cacheKey } = await withAiResponseCache({
+      namespace: `price-fairness:${mode}:${aiStatus.textModel ?? "rules"}`,
+      payload: input,
+      compute: () => (authz.ok ? assessPriceFairness(input) : buildRuleBasedPriceFairness(input)),
+    });
+
+    return NextResponse.json(
+      {
+        ...value,
+        provenance: {
+          source: value.source,
+          model: value.source === "rules" ? "clearcart-local-rules-v1" : aiStatus.textModel,
+          cached,
+          latencyMs,
+          cacheKey: cacheKey.slice(0, 12),
+          deterministicGuard: true,
+        },
+      },
+      {
+        headers: {
+          "x-clearcart-ai-cache": cached ? "HIT" : "MISS",
+        },
+      },
+    );
   } catch (error) {
     console.error("Price fairness error:", error);
     return NextResponse.json(

@@ -6,13 +6,24 @@ import { MarketplaceShell, PageIntro, ProductGrid } from "@/components/page-shel
 import { categoryNameFromSlug, marketplaceCategories } from "@/data/categories";
 import type { Product } from "@/data/products";
 
-export function CategoryProducts({ category }: { category: string }) {
+export function CategoryProducts({
+  category,
+  initialProducts,
+}: {
+  category: string;
+  initialProducts?: readonly Product[];
+}) {
   const name = categoryNameFromSlug(category);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(() => (initialProducts ? [...initialProducts] : []));
+  const [isLoading, setIsLoading] = useState(!initialProducts);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (initialProducts) {
+      setProducts([...initialProducts]);
+      setIsLoading(false);
+      return;
+    }
     let active = true;
 
     async function loadProducts() {

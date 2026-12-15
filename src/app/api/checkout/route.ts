@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
+import { revalidateOrderAndCatalogCache } from "@/lib/cache-tags";
 import { validateDeliveryDetails } from "@/lib/checkout-details";
 
 export async function POST(request: Request) {
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unable to place order" }, { status: 500 });
     }
 
+    revalidateOrderAndCatalogCache();
     return NextResponse.json({ id: orderId }, { status: 201 });
   } catch (error) {
     console.error("Unexpected checkout error:", error);
