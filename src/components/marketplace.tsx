@@ -93,6 +93,8 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
               src={product.image}
               alt=""
               className="product-card-image"
+              loading="lazy"
+              decoding="async"
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -167,16 +169,29 @@ export function SectionHeading({ eyebrow, title, action, href = "/search" }: { e
   );
 }
 
+type HeaderUserState = {
+  userName: string;
+  userEmail: string;
+  isSeller: boolean;
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  at: number;
+};
+
+/** Survives client-side route changes so the header never refetches or flashes logged-out. */
+let headerUserCache: HeaderUserState | null = null;
+const HEADER_CACHE_TTL_MS = 120_000;
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { itemCount } = useCart();
   const { locale, toggleLocale, tr } = useLocale();
-  const [userName, setUserName] = useState("");
-  const [userEmail, setUserEmail] = useState("");
-  const [isSeller, setIsSeller] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [userName, setUserName] = useState(() => headerUserCache?.userName ?? "");
+  const [userEmail, setUserEmail] = useState(() => headerUserCache?.userEmail ?? "");
+  const [isSeller, setIsSeller] = useState(() => headerUserCache?.isSeller ?? false);
+  const [isAdmin, setIsAdmin] = useState(() => headerUserCache?.isAdmin ?? false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(() => headerUserCache?.isSuperAdmin ?? false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -191,6 +206,14 @@ export function SiteHeader() {
         setIsSeller(false);
         setIsAdmin(false);
         setIsSuperAdmin(false);
+        headerUserCache = {
+          userName: "",
+          userEmail: "",
+          isSeller: false,
+          isAdmin: false,
+          isSuperAdmin: false,
+          at: Date.now(),
+        };
         return;
       }
 
@@ -212,26 +235,38 @@ export function SiteHeader() {
       const role = ("admin_role" in (profile || {})
         ? (profile as { admin_role?: string | null }).admin_role
         : null) || null;
+      const resolvedName =
+        profile?.full_name?.trim()
+        || user.user_metadata?.full_name
+        || user.email?.split("@")[0]
+        || "Account";
       setIsSeller(profile?.is_seller === true);
       setIsAdmin(admin);
       setIsSuperAdmin(admin && role === "super_admin");
-      setUserName(
-        profile?.full_name?.trim()
-          || user.user_metadata?.full_name
-          || user.email?.split("@")[0]
-          || "Account",
-      );
+      setUserName(resolvedName);
+      headerUserCache = {
+        userName: resolvedName,
+        userEmail: user.email ?? "",
+        isSeller: profile?.is_seller === true,
+        isAdmin: admin,
+        isSuperAdmin: admin && role === "super_admin",
+        at: Date.now(),
+      };
     }
 
-    loadUser();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    const cacheFresh =
+      headerUserCache !== null && Date.now() - headerUserCache.at < HEADER_CACHE_TTL_MS;
+    if (!cacheFresh) void loadUser();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "INITIAL_SESSION" && cacheFresh) return;
+      headerUserCache = null;
       window.setTimeout(() => {
         void loadUser();
       }, 0);
     });
 
     function refreshOnFocus() {
-      if (!document.hidden) loadUser();
+      if (!document.hidden) void loadUser();
     }
     window.addEventListener("focus", refreshOnFocus);
     document.addEventListener("visibilitychange", refreshOnFocus);
@@ -246,6 +281,7 @@ export function SiteHeader() {
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();
     const { error } = await supabase.auth.signOut();
+    headerUserCache = null;
     if (error) {
       console.error("Supabase logout error:", error);
       return;
