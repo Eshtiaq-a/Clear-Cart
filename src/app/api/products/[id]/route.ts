@@ -19,7 +19,7 @@ export async function GET(
     const supabase = createClient(url, anonKey);
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at")
+      .select("id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -59,7 +59,19 @@ export async function GET(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return NextResponse.json(mapProductRow(data), {
+    const product = mapProductRow(data);
+    if (data.seller_id) {
+      const seller = await supabase
+        .from("public_sellers")
+        .select("display_name")
+        .eq("id", data.seller_id)
+        .maybeSingle();
+      if (!seller.error && seller.data?.display_name) {
+        product.seller = { name: seller.data.display_name, verified: false };
+      }
+    }
+
+    return NextResponse.json(product, {
       headers: { "x-lastcall-catalog": "supabase" },
     });
   } catch (error) {

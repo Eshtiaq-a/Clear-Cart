@@ -65,6 +65,7 @@ export interface Product {
   specifications?: readonly ProductSpecification[];
   condition?: string;
   seller?: ProductSeller;
+  sellerId?: string;
 }
 
 export interface ProductFilters {

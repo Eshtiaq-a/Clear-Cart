@@ -2801,3 +2801,14 @@ input:focus-visible {
   .pid-range { width: 100%; }
   .pid-range-btn { flex: 1 1 auto; }
 }
+
+.ending-soon-list { display: grid; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+.ending-soon-list li { color: var(--muted); font-size: 0.92rem; }
+.follow-seller, .product-reviews, .referral-card, .rescue-profile { display: grid; gap: 10px; margin: 16px 0; }
+.product-reviews ul, .rescue-badges { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.product-reviews li, .rescue-badges li { display: grid; gap: 4px; }
+.rescue-profile dl { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; }
+.rescue-profile dl div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.rescue-profile dt { color: var(--muted); font-size: 0.75rem; }
+.rescue-profile dd { font-weight: 700; margin: 0; }
+.product-reviews form, .product-reviews label { display: grid; gap: 6px; }

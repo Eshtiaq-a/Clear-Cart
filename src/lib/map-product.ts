@@ -25,6 +25,7 @@ export type ProductRow = {
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
   created_at?: string | null;
+  seller_id?: string | null;
 };
 
 /** Single mapper from Supabase product rows → marketplace Product. */
@@ -76,5 +77,6 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
     demand_level: row.demand_level ?? null,
     price_floor: row.price_floor ?? null,
     condition: transparency.productConditionLabel ?? undefined,
+    sellerId: row.seller_id ?? undefined,
   };
 }

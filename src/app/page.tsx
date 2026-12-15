@@ -18,6 +18,9 @@ import {
   HomeImpactStats,
   HomeImpactStatsSkeleton,
 } from "@/components/home-impact-stats";
+import { EndingSoonLabel } from "@/components/ending-soon-label";
+import { HomePersonalRails } from "@/components/home-personal";
+import { selectEndingSoon } from "@/lib/ending-soon";
 import { getPublicCatalog, isPublicCatalogProduct } from "@/lib/public-catalog";
 import { getPlatformImpactSummary } from "@/lib/platform-impact";
 import type { Product } from "@/data/products";
@@ -110,9 +113,42 @@ async function HomeCatalogSections() {
   }
 
   const { newlyAdded, goingOutFast, allProducts } = buildHomeSections(products);
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const endingSoon = selectEndingSoon(products.map((product) => ({
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    expiryDate: product.expiryDate || product.expiry_date,
+    dateType: product.date_type,
+    stock: product.remainingStock,
+  }))).slice(0, 12);
+  const endingProducts = endingSoon
+    .map((entry) => byId.get(entry.item.id))
+    .filter((product): product is Product => Boolean(product));
 
   return (
     <>
+      <HomePersonalRails />
+      {endingProducts.length > 0 && (
+        <section className="products-section container">
+          <HorizontalProductCarousel
+            eyebrow="Ending soon"
+            title="Labelled dates inside 48 hours"
+            note="Countdown until the end of the printed date in Bangladesh time. Expired listings are not included."
+            products={endingProducts}
+          />
+          <ul className="ending-soon-list">
+            {endingSoon.map((entry) => (
+              <li key={entry.item.id}>
+                <strong>{entry.item.name}</strong>
+                {" "}
+                <EndingSoonLabel endsAt={entry.endsAt} initialLabel={entry.label} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="products-section container">
         <HorizontalProductCarousel
           eyebrow="Newly added"
