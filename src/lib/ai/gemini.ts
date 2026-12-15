@@ -202,15 +202,47 @@ export async function generateGeminiText(
   throw new Error(errors[0] || "Gemini request failed");
 }
 
-export function extractJsonObject<T>(text: string): T | null {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = (fenced?.[1] || text).trim();
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(candidate.slice(start, end + 1)) as T;
-  } catch {
-    return null;
+function stripCodeFences(text: string): string {
+  return text
+    .replace(/```(?:json)?\s*([\s\S]*?)```/gi, "$1")
+    .trim();
+}
+
+/** First balanced `{...}` object, respecting strings so later braces are ignored. */
+export function firstJsonObjectSlice(text: string): string | null {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escape) escape = false;
+      else if (char === "\\") escape = true;
+      else if (char === "\"") inString = false;
+      continue;
+    }
+    if (char === "\"") inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
   }
+  return null;
+}
+
+export function extractJsonObject<T>(text: string): T | null {
+  const candidate = stripCodeFences(text);
+  const slices = [candidate, firstJsonObjectSlice(candidate)].filter((value): value is string => Boolean(value));
+  for (const slice of slices) {
+    try {
+      const value = JSON.parse(slice) as unknown;
+      if (value && typeof value === "object" && !Array.isArray(value)) return value as T;
+    } catch {
+      // try the next slice
+    }
+  }
+  return null;
 }
