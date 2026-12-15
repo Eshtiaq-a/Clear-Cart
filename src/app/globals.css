@@ -113,6 +113,58 @@ input:focus-visible {
 .search-box input { background: transparent; border: 0; color: var(--foreground); min-width: 0; outline: 0; width: 100%; }.search-box input::placeholder { color: #8a9a95; }
 .header-actions { align-items: center; display: flex; gap: 4px; }.header-action, .icon-button, .avatar { align-items: center; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--forest); cursor: pointer; display: inline-flex; height: 40px; justify-content: center; position: relative; width: 40px; }
 .header-action:hover, .icon-button:hover { background: var(--mint); }
+.locale-switch-pill {
+  align-items: center;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 4px;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 10px;
+}
+.locale-switch-pill:hover {
+  border-color: var(--forest);
+  background: var(--mint);
+}
+.locale-switch-pill span.active {
+  color: var(--forest);
+}
+.locale-switch-pill i {
+  font-style: normal;
+  opacity: 0.45;
+}
+.urgency-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.urgency-chip {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  transition: all 0.15s ease;
+}
+.urgency-chip:hover {
+  border-color: var(--forest);
+  background: var(--sand);
+}
+.urgency-chip.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #fff;
+}
 .header-action-label { display: none; font-size: 11px; font-weight: 700; margin-left: 2px; }
 @media (min-width: 1100px) {
   .header-action.has-label { width: auto; padding: 0 10px; gap: 6px; }

@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { textMatchesQuery } from "./search-text.ts";
+import { scoreSearchMatch, textMatchesQuery } from "./search-text.ts";
 
 describe("search text", () => {
-  const catalog = "Basmati rice 5kg premium";
+  it("matches Banglish, Bangla script, and common typos", () => {
+    assert.equal(textMatchesQuery("chal", "Miniket Rice 5kg"), true);
+    assert.equal(textMatchesQuery("চাল", "Miniket Rice 5kg"), true);
+    assert.equal(textMatchesQuery("দই", "Premium Greek Yogurt"), true);
+    assert.equal(textMatchesQuery("পাউরুটি", "Artisan Brown Bread"), true);
+    assert.equal(textMatchesQuery("biskut", "Digestive Cookies Pack"), true);
+    assert.equal(textMatchesQuery("strawberies", "Organic Fresh Strawberries"), true);
+  });
 
-  it("matches Banglish and common typos", () => {
-    assert.equal(textMatchesQuery("chal", catalog), true);
-    assert.equal(textMatchesQuery("rice", catalog), true);
-    assert.equal(textMatchesQuery("dim", "Farm eggs 12 pcs"), true);
-    assert.equal(textMatchesQuery("dudh", "Liquid milk 1L"), true);
-    assert.equal(textMatchesQuery("biscut", "Chocolate cookies family pack"), true);
-    assert.equal(textMatchesQuery("biscuit", "Chocolate cookies family pack"), true);
+  it("ranks hybrid natural-language intent queries above weaker matches", () => {
+    assert.equal(textMatchesQuery("cheap breakfast deal", "Premium Greek Yogurt Breakfast Cup"), true);
+    const yogurtScore = scoreSearchMatch("দই সকালের নাস্তা", "Premium Greek Yogurt Groceries & Food");
+    const laptopScore = scoreSearchMatch("দই সকালের নাস্তা", "Business Laptop 14 inch Electronics");
+    assert.ok(yogurtScore > 0.5);
+    assert.equal(laptopScore, 0);
   });
 
   it("does not match an unrelated query", () => {
-    assert.equal(textMatchesQuery("xyzzyplugh", catalog), false);
+    assert.equal(textMatchesQuery("refrigerator", "Organic Fresh Strawberries"), false);
   });
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart-provider";
+import { LocaleProvider } from "@/components/locale-provider";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -31,7 +32,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
-        <CartProvider>{children}</CartProvider>
+        <LocaleProvider>
+          <CartProvider>{children}</CartProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

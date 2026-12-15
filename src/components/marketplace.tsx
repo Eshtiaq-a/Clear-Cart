@@ -7,6 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getWishlist, setWishlist } from "@/lib/demo-commerce";
 import { useCart } from "./cart-provider";
+import { useLocale } from "./locale-provider";
+import { localizedProductName } from "@/lib/i18n";
 import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
@@ -15,6 +17,7 @@ import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
   const router = useRouter();
+  const { locale, tr } = useLocale();
   const [imageFailed, setImageFailed] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isBuying, setIsBuying] = useState(false);
@@ -96,7 +99,7 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
             <div className="missing-card-image"><Icon name="leaf" size={24} /><span>Image unavailable</span></div>
           )}
           <Badge tone={unavailable ? "ink" : "coral"}>
-            {unavailable ? "Sold out" : `${discountPercentage}% off`}
+            {unavailable ? tr("soldOut") : `${discountPercentage}${tr("offSuffix")}`}
           </Badge>
         </div>
       </Link>
@@ -114,7 +117,7 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
           <span>{product.category}</span>
           <span className="product-seller">{sellerName}</span>
         </div>
-        <h3><Link href={`/product/${product.id}`}>{product.name}</Link></h3>
+        <h3><Link href={`/product/${product.id}`}>{localizedProductName(product, locale)}</Link></h3>
         <div className="price-row">
           <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
           {product.originalPrice > product.currentPrice ? (
@@ -138,7 +141,7 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
             disabled={isAdding || isBuying || unavailable}
           >
             <Icon name="bag" size={16} />
-            {added ? "Added" : unavailable ? "Sold out" : "Add to cart"}
+            {added ? tr("added") : unavailable ? tr("soldOut") : tr("addToCart")}
           </button>
           <button
             className="card-buy-now-button"
@@ -146,7 +149,7 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
             onClick={() => void handleBuyNow()}
             disabled={isAdding || isBuying || unavailable}
           >
-            {isBuying ? "Going to checkout…" : "Buy now"}
+            {isBuying ? tr("goingToCheckout") : tr("buyNow")}
           </button>
         </div>
         {cartError && <p className="auth-error" role="alert">{cartError}</p>}
@@ -168,6 +171,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { itemCount } = useCart();
+  const { locale, toggleLocale, tr } = useLocale();
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [isSeller, setIsSeller] = useState(false);
@@ -264,30 +268,41 @@ export function SiteHeader() {
       <div className="header-inner">
         <Link className="brand" href="/" aria-label="Clear Cart home">Clear <span>Cart</span></Link>
         <nav className="desktop-nav" aria-label="Primary navigation">
-          <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
-          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Browse</Link>
+          <Link className={pathname === "/" ? "active" : ""} href="/">{tr("navShop")}</Link>
+          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">{tr("navBrowse")}</Link>
           <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">
-            {isSeller ? "Sell" : "Sell with us"}
+            {isSeller ? tr("navSell") : tr("navSellWithUs")}
           </Link>
         </nav>
         <form className="search-box" action="/search" role="search">
           <Icon name="search" size={18} />
-          <input name="q" placeholder="Search food deals…" aria-label="Search products" />
+          <input name="q" placeholder={tr("searchPlaceholder")} aria-label="Search products" />
         </form>
         <div className="header-actions">
+          <button
+            type="button"
+            className="locale-switch-pill"
+            onClick={toggleLocale}
+            aria-label={locale === "en" ? "Switch language to Bangla" : "Switch language to English"}
+            title={locale === "en" ? "বাংলা ভাষায় দেখুন" : "Switch to English"}
+          >
+            <span className={locale === "en" ? "active" : ""}>EN</span>
+            <i aria-hidden="true">/</i>
+            <span className={locale === "bn" ? "active" : ""}>বাং</span>
+          </button>
           <Link className="header-action has-label" href="/wishlist" aria-label="Wishlist" title="Wishlist">
             <Icon name="heart" />
-            <span className="header-action-label">Saved</span>
+            <span className="header-action-label">{tr("saved")}</span>
           </Link>
           <Link className="header-action bag-action has-label" href="/cart" aria-label={`Cart with ${itemCount} items`} title="Cart">
             <Icon name="bag" />
-            <span className="header-action-label">Cart</span>
+            <span className="header-action-label">{tr("cart")}</span>
             <b aria-hidden="true">{itemCount}</b>
           </Link>
           {userName && (
             <Link className="header-action has-label" href="/account/orders" aria-label="My orders" title="Orders">
               <Icon name="orders" size={21} />
-              <span className="header-action-label">Orders</span>
+              <span className="header-action-label">{tr("orders")}</span>
             </Link>
           )}
           {userName ? (
@@ -305,14 +320,14 @@ export function SiteHeader() {
               {accountMenuOpen && (
                 <div className="account-dropdown" role="menu">
                   <span>{userEmail}</span>
-                  <Link href="/account" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Account</Link>
-                  <Link href="/account/orders" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Orders</Link>
-                  <Link href="/account/impact" role="menuitem" onClick={() => setAccountMenuOpen(false)}>My impact</Link>
+                  <Link href="/account" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("account")}</Link>
+                  <Link href="/account/orders" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("orders")}</Link>
+                  <Link href="/account/impact" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("myImpact")}</Link>
                   {isSeller && (
-                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Seller dashboard</Link>
+                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("sellerDashboard")}</Link>
                   )}
                   {!isSeller && (
-                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>Apply to sell</Link>
+                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("applyToSell")}</Link>
                   )}
                   {isAdmin && (
                     <Link href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
@@ -320,33 +335,33 @@ export function SiteHeader() {
                     </Link>
                   )}
                   <button type="button" role="menuitem" onClick={handleSwitchAccount}>
-                    Switch account
+                    {tr("switchAccount")}
                   </button>
-                  <button type="button" role="menuitem" onClick={handleLogout}>Log out</button>
+                  <button type="button" role="menuitem" onClick={handleLogout}>{tr("logOut")}</button>
                 </div>
               )}
             </div>
           ) : (
             <div className="auth-links">
-              <Link href="/login">Log in</Link>
-              <Link className="auth-signup-link" href="/signup">Sign up</Link>
+              <Link href="/login">{tr("logIn")}</Link>
+              <Link className="auth-signup-link" href="/signup">{tr("signUp")}</Link>
             </div>
           )}
         </div>
       </div>
       <form className="mobile-search" action="/search" role="search">
         <Icon name="search" size={18} />
-        <input name="q" placeholder="Search food deals…" aria-label="Search products" />
-        <button type="submit">Search</button>
+        <input name="q" placeholder={tr("searchPlaceholder")} aria-label="Search products" />
+        <button type="submit">{tr("searchBtn")}</button>
       </form>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        <Link className={pathname === "/" ? "active" : ""} href="/">Shop</Link>
-        <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">Browse</Link>
+        <Link className={pathname === "/" ? "active" : ""} href="/">{tr("navShop")}</Link>
+        <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">{tr("navBrowse")}</Link>
         <Link className={pathname.startsWith("/cart") ? "active" : ""} href="/cart">
-          Cart{itemCount > 0 ? ` (${itemCount})` : ""}
+          {tr("cart")}{itemCount > 0 ? ` (${itemCount})` : ""}
         </Link>
         <Link className={pathname.startsWith("/account") || pathname.startsWith("/login") ? "active" : ""} href={userName ? "/account" : "/login"}>
-          {userName ? "Account" : "Log in"}
+          {userName ? tr("account") : tr("logIn")}
         </Link>
       </nav>
     </header>
@@ -367,10 +382,11 @@ export function CategoryRail() {
 }
 
 export function TrustBar() {
+  const { tr } = useLocale();
   const items = [
-    ["1", "Reviewed sellers", "Shops are approved before they can list"],
-    ["2", "Clear expiry details", "Know how long food stays good to buy"],
-    ["3", "Cash on delivery", "Pay when your order arrives"],
+    ["1", tr("trust1Title"), tr("trust1Desc")],
+    ["2", tr("trust2Title"), tr("trust2Desc")],
+    ["3", tr("trust3Title"), tr("trust3Desc")],
   ];
 
   return (
@@ -426,34 +442,35 @@ export function SellerCta() {
 }
 
 export function SiteFooter() {
+  const { locale, tr, region } = useLocale();
   return (
     <footer className="site-footer container">
       <div className="footer-brand">
         <Link className="brand" href="/">Clear <span>Cart</span></Link>
-        <p>Discounted surplus food from verified sellers — buy before it expires.</p>
+        <p>{tr("footerTagline")}</p>
       </div>
       <div className="footer-links">
         <div>
-          <strong>Shop</strong>
+          <strong>{tr("navShop")}</strong>
           <Link href="/search">All products</Link>
           <Link href="/search?sort=discount">Biggest discounts</Link>
-          <Link href="/account/impact">Your impact</Link>
+          <Link href="/account/impact">{tr("myImpact")}</Link>
         </div>
         <div>
-          <strong>Sell</strong>
-          <Link href="/seller">Seller hub</Link>
-          <Link href="/seller">Apply to sell</Link>
+          <strong>{tr("navSell")}</strong>
+          <Link href="/seller">{tr("sellerDashboard")}</Link>
+          <Link href="/seller">{tr("applyToSell")}</Link>
         </div>
         <div>
-          <strong>Account</strong>
+          <strong>{tr("account")}</strong>
           <Link href="/account">Overview</Link>
-          <Link href="/account/orders">Orders</Link>
+          <Link href="/account/orders">{tr("orders")}</Link>
           <Link href="/account/settings">Settings</Link>
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© 2026 Clear Cart</span>
-        <span>English · BDT ৳</span>
+        <span>© 2026 Clear Cart · {region.name} ({region.timezone})</span>
+        <span>{locale === "bn" ? "বাংলা" : "English"} · {region.currency} {region.currencySymbol}</span>
       </div>
     </footer>
   );
