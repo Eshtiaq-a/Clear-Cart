@@ -45,7 +45,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch("/api/cart");
         if (!response.ok) return;
-        const rows = await response.json() as Array<{
+        const payload = await response.json();
+        if (!Array.isArray(payload)) return;
+        const rows = payload as Array<{
           id: string;
           product_id: string;
           quantity: number;

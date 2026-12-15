@@ -1,15 +1,26 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
 import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 
 const MAX_CART_LINE_QUANTITY = 100;
 
+function emptyCart() {
+  return NextResponse.json([]);
+}
+
 export async function GET() {
+  // Dynamic on purpose. A prerendered cookies() failure was being cached as
+  // 500 {"error":"Unable to load cart"} and served to every logged-out visitor.
+  try {
+    await connection();
+  } catch (error) {
+    console.error("Cart route could not bind to the request:", error);
+    return emptyCart();
+  }
+
   try {
     const authz = await requireAuthenticated();
-    if (!authz.ok) {
-      return NextResponse.json([]);
-    }
+    if (!authz.ok) return emptyCart();
 
     const { data, error } = await authz.supabase
       .from("cart_items")
@@ -36,14 +47,14 @@ export async function GET() {
       .eq("user_id", authz.user.id);
 
     if (error) {
-      console.error("Cart fetch error:", error);
-      return NextResponse.json({ error: "Unable to load cart" }, { status: 500 });
+      console.error("Cart fetch error:", error.message, error.code, error.details, error.hint);
+      return emptyCart();
     }
 
-    return NextResponse.json(data ?? []);
+    return NextResponse.json(Array.isArray(data) ? data : []);
   } catch (error) {
     console.error("Unexpected cart fetch error:", error);
-    return NextResponse.json({ error: "Unable to load cart" }, { status: 500 });
+    return emptyCart();
   }
 }
 

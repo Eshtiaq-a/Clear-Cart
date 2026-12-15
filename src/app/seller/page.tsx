@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
 import { SellerApplicationGate } from "@/components/seller-application-gate";
@@ -12,7 +13,14 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function SellerPage() {
-  const supabase = await createSupabaseServerClient();
+  await connection();
+  let supabase;
+  try {
+    supabase = await createSupabaseServerClient();
+  } catch (error) {
+    console.error("Seller page could not open a session:", error);
+    redirect("/login");
+  }
   const { data: { user }, error } = await supabase.auth.getUser();
 
   if (error || !user) redirect("/login");

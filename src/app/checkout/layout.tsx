@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -10,12 +11,17 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  await connection();
+  let userId: string | null = null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  } catch (error) {
+    console.error("Checkout auth lookup failed:", error);
+  }
 
-  if (!user) {
+  if (!userId) {
     redirect("/login?next=/checkout");
   }
 
