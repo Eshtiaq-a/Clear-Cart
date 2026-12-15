@@ -26,6 +26,8 @@ export type BuyerOrder = {
   total: number | string;
   status: string;
   created_at: string;
+  delivery_name?: string | null;
+  delivery_address?: string | null;
   order_items?: BuyerOrderItem[] | null;
 };
 
@@ -92,6 +94,8 @@ const DETAIL_SELECT = `
   total,
   status,
   created_at,
+  delivery_name,
+  delivery_address,
   order_items (
     id,
     product_id,

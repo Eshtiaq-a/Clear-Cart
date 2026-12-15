@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
+import { PickupQrPass } from "@/components/pickup-qr-pass";
 import { loadBuyerOrderById, type BuyerOrder } from "@/lib/buyer-orders";
+import { derivePickupCode } from "@/lib/seller-orders";
 import {
   computeOrderImpact,
   IMPACT_ESTIMATE_CITATION,
@@ -60,6 +62,7 @@ function renderOrder(order: BuyerOrder) {
   ].includes(statusKey);
   const showCompletedEstimate = isCompletedOrderStatus(status);
   const showPendingEstimate = statusKey === "pending";
+  const pickupInfo = derivePickupCode(order.id, order.delivery_address);
 
   return (
     <MarketplaceShell>
@@ -67,9 +70,20 @@ function renderOrder(order: BuyerOrder) {
         <div className="page-intro">
           <p className="eyebrow">Order confirmed</p>
           <h1>Thank you for your order.</h1>
-          <p>Cash on delivery — no payment was processed online.</p>
+          <p>
+            {pickupInfo.mode === "pickup"
+              ? "Free Store Pickup — present your QR Rescue Pass below at the seller counter."
+              : "Cash on delivery — no payment was processed online."}
+          </p>
         </div>
         <div className="checkout-card">
+          {pickupInfo.mode === "pickup" && pickupInfo.code && !isCancelledOrFailed && (
+            <PickupQrPass
+              code={pickupInfo.code}
+              orderId={order.id}
+              note={pickupInfo.cleanAddress}
+            />
+          )}
           <p><strong>Order ID:</strong> {order.id}</p>
           <p><strong>Status:</strong> {order.status}</p>
           <p><strong>Total:</strong> ৳{Number(order.total).toLocaleString("en-BD")}</p>

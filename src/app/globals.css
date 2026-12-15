@@ -3281,3 +3281,75 @@ input:focus-visible {
   display: flex;
   gap: 8px;
 }
+
+
+/* Store Pickup Toggle, Same-Seller Bundle & QR Rescue Pass */
+.fulfillment-toggle {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 12px;
+}
+.fulfillment-btn {
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 9px 10px;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+.fulfillment-btn:hover:not(:disabled) {
+  border-color: var(--forest);
+}
+.fulfillment-btn.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #fff;
+}
+.bundle-unlocked {
+  color: var(--forest) !important;
+  font-weight: 700;
+}
+.pickup-qr-card {
+  align-items: center;
+  background: var(--mint);
+  border: 1px solid color-mix(in srgb, var(--forest) 25%, var(--line));
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 14px;
+}
+.pickup-qr-visual {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: inline-flex;
+  padding: 6px;
+}
+.pickup-qr-details {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 4px;
+}
+.pickup-qr-eyebrow {
+  color: var(--forest);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.pickup-qr-details strong {
+  color: var(--foreground);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+.pickup-qr-details p {
+  font-size: 0.84rem;
+  margin: 0;
+}

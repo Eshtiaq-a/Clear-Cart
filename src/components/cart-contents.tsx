@@ -4,13 +4,28 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "./cart-provider";
 import { productRepository } from "@/lib/products";
-import { calculateCartTotals, FREE_DELIVERY_THRESHOLD } from "@/lib/cart";
+import {
+  calculateCartTotals,
+  FREE_DELIVERY_THRESHOLD,
+  SAME_SELLER_BUNDLE_THRESHOLD,
+  type FulfillmentMethod,
+} from "@/lib/cart";
 
 export function CartContents() {
   const { items, uniqueCount, itemCount, updateQuantity, removeItem } = useCart();
   const [feedback, setFeedback] = useState("");
+  const [fulfillment, setFulfillment] = useState<FulfillmentMethod>("cod");
 
-  const { lines, originalTotal, subtotal, savings, delivery, estimatedTotal } = calculateCartTotals(items);
+  const {
+    lines,
+    originalTotal,
+    subtotal,
+    savings,
+    delivery,
+    estimatedTotal,
+    allBundledSingleSeller,
+    sellerBundles,
+  } = calculateCartTotals(items, fulfillment);
 
   async function handleRemove(id: string, name: string) {
     await removeItem(id);
@@ -102,6 +117,22 @@ export function CartContents() {
         </div>
         <aside className="order-summary" aria-label="Order summary">
           <h2>Order summary</h2>
+          <div className="fulfillment-toggle" role="group" aria-label="Fulfillment mode preview">
+            <button
+              type="button"
+              className={fulfillment === "pickup" ? "fulfillment-btn active" : "fulfillment-btn"}
+              onClick={() => setFulfillment("pickup")}
+            >
+              🏪 Store Pickup (৳0)
+            </button>
+            <button
+              type="button"
+              className={fulfillment === "cod" ? "fulfillment-btn active" : "fulfillment-btn"}
+              onClick={() => setFulfillment("cod")}
+            >
+              🚚 Courier COD
+            </button>
+          </div>
           <p><span>Original total</span><b>{productRepository.formatPrice(originalTotal)}</b></p>
           <p><span>Subtotal</span><b>{productRepository.formatPrice(subtotal)}</b></p>
           {savings > 0 && (
@@ -111,12 +142,22 @@ export function CartContents() {
             </p>
           )}
           <p>
-            <span>Estimated delivery</span>
-            <b>{delivery === 0 ? "Free" : productRepository.formatPrice(delivery)}</b>
+            <span>{fulfillment === "pickup" ? "Store pickup fee" : "Estimated delivery"}</span>
+            <b>{delivery === 0 ? "Free (৳0)" : productRepository.formatPrice(delivery)}</b>
           </p>
-          {subtotal > 0 && subtotal < FREE_DELIVERY_THRESHOLD && (
+          {fulfillment === "cod" && allBundledSingleSeller && (
+            <small className="delivery-note bundle-unlocked">
+              ✓ Same-seller bundle unlocked (3+ items or ৳{SAME_SELLER_BUNDLE_THRESHOLD}+) — free bundled delivery!
+            </small>
+          )}
+          {fulfillment === "cod" && !allBundledSingleSeller && sellerBundles.length === 1 && subtotal < FREE_DELIVERY_THRESHOLD && (
             <small className="delivery-note">
-              Add {productRepository.formatPrice(FREE_DELIVERY_THRESHOLD - subtotal)} more for free estimated delivery.
+              Bundle tip: add {productRepository.formatPrice(sellerBundles[0]!.amountToFreeBundle)} more (or {Math.max(1, 3 - sellerBundles[0]!.itemCount)} more item) from <b>{sellerBundles[0]!.sellerName}</b> for free bundled COD — or pick <b>Free Store Pickup (৳0)</b>!
+            </small>
+          )}
+          {fulfillment === "cod" && sellerBundles.length > 1 && subtotal < FREE_DELIVERY_THRESHOLD && (
+            <small className="delivery-note">
+              Add {productRepository.formatPrice(FREE_DELIVERY_THRESHOLD - subtotal)} more for free multi-seller courier, or choose Free Store Pickup (৳0) at checkout.
             </small>
           )}
           <hr />
@@ -124,8 +165,15 @@ export function CartContents() {
             <span>Estimated total</span>
             <b>{productRepository.formatPrice(estimatedTotal)}</b>
           </p>
-          <p className="cart-cod-note">Payment is cash on delivery — you pay when the order arrives.</p>
-          <Link className="button button-primary" href="/checkout">
+          <p className="cart-cod-note">
+            {fulfillment === "pickup"
+              ? "Collect directly from the verified shop with a QR Rescue Pass — pay cash at pickup."
+              : "Payment is cash on delivery — you pay when the order arrives."}
+          </p>
+          <Link
+            className="button button-primary"
+            href={fulfillment === "pickup" ? "/checkout?mode=pickup" : "/checkout"}
+          >
             Continue to checkout
           </Link>
         </aside>
