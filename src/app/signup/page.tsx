@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { normalizeReferralCode } from "@/lib/referrals";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -12,6 +13,14 @@ export default function SignupPage() {
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setReferralCode(normalizeReferralCode(new URLSearchParams(window.location.search).get("ref")));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,6 +66,16 @@ export default function SignupPage() {
         return;
       }
 
+      if (referralCode) {
+        await fetch("/api/account/referral", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: referralCode }),
+        }).catch((claimError) => {
+          console.warn("Referral claim skipped:", claimError);
+        });
+      }
+
       router.replace("/");
       router.refresh();
     } catch (caughtError) {
@@ -77,6 +96,11 @@ export default function SignupPage() {
         <p className="eyebrow">Account</p>
         <h1>Create an account</h1>
         <p className="auth-description">Shop surplus food deals or apply to sell from one account.</p>
+        {referralCode && (
+          <p className="auth-description">
+            Referral code {referralCode} will be recorded. It does not add a discount or a payout.
+          </p>
+        )}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
             Full name

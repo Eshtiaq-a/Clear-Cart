@@ -39,7 +39,8 @@ export function RecentlyViewed({ currentId }: { currentId: string }) {
         if (!active) return;
         setProducts(ids.flatMap((id) => {
           const product = byId.get(id);
-          return product ? [product] : [];
+          if (!product || product.status === "sold-out" || product.remainingStock <= 0) return [];
+          return [product];
         }));
       } catch (error) {
         console.error("Recently viewed load error:", error);

@@ -80,7 +80,7 @@ export async function getPublicCatalog(options?: {
     let query = supabase
       .from("products")
       .select(
-        "id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at, deleted_at",
+        "id, seller_id, name, description, category, original_price, discounted_price, stock, stock_unit, image_url, expiry_date, date_type, storage_instructions, product_condition, manufacturing_date, batch_code, demand_level, price_floor, created_at, deleted_at",
       )
       .is("deleted_at", null)
       .order("created_at", { ascending: false })

@@ -12,7 +12,9 @@ import { useCart } from "./cart-provider";
 import { Badge, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
 import { ExpiryTransparencyPanel } from "./expiry-transparency-panel";
+import { FollowSellerButton } from "./follow-seller-button";
 import { PriceFairnessPanel } from "./price-fairness-panel";
+import { ProductReviews } from "./product-reviews";
 import { ProductCard, SectionHeading } from "./marketplace";
 import { ProductGallery } from "./product-gallery";
 import { ProductBreadcrumbs } from "./product-breadcrumbs";
@@ -191,6 +193,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
             </span>
             {product.seller?.verified && <Badge tone="mint">Reviewed seller</Badge>}
           </div>
+          <FollowSellerButton sellerId={product.sellerId} />
 
           <div className="detail-price">
             <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
@@ -279,6 +282,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
         />
       </div>
       <div className="container"><ProductSpecifications product={product} /></div>
+      <div className="container"><ProductReviews productId={product.id} /></div>
 
       {related.length > 0 && (
         <section className="container related-products">
