@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getDemoProductById } from "@/lib/demo-catalog";
 import { mapProductRow } from "@/lib/map-product";
+import { isInvalidUuidError, isProductUuid } from "@/lib/product-id";
 import { getPublicSupabaseConfig } from "@/lib/supabase/config";
 
 export async function GET(
@@ -9,6 +10,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  if (!isProductUuid(id)) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
 
   try {
     const { url, anonKey } = getPublicSupabaseConfig();
@@ -30,9 +34,12 @@ export async function GET(
           headers: { "x-lastcall-catalog": "supabase" },
         });
       }
-      console.error("Supabase product detail error — trying demo catalog:", error);
+      console.error("Supabase product detail error:", error.message, error.code, error.details, error.hint);
+      if (isInvalidUuidError(error) || isInvalidUuidError(legacy.error)) {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      }
       const demo = getDemoProductById(id);
-      if (demo) {
+      if (demo && process.env.NODE_ENV !== "production") {
         return NextResponse.json(demo, {
           headers: { "x-lastcall-catalog": "demo-seed" },
         });
@@ -56,13 +63,15 @@ export async function GET(
       headers: { "x-lastcall-catalog": "supabase" },
     });
   } catch (error) {
-    console.error("Unexpected product detail error — trying demo catalog:", error);
-    const demo = getDemoProductById(id);
-    if (demo) {
-      return NextResponse.json(demo, {
-        headers: { "x-lastcall-catalog": "demo-seed" },
-      });
+    console.error("Unexpected product detail error:", error);
+    if (process.env.NODE_ENV !== "production") {
+      const demo = getDemoProductById(id);
+      if (demo) {
+        return NextResponse.json(demo, {
+          headers: { "x-lastcall-catalog": "demo-seed" },
+        });
+      }
     }
-    return NextResponse.json({ error: "Unable to load product" }, { status: 500 });
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 }

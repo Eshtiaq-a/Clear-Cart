@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { mapProductRow, type ProductRow } from "@/lib/map-product";
+import { isProductUuid } from "@/lib/product-id";
 import { isPublicCatalogProduct } from "@/lib/public-catalog-guards";
 import { getPublicSupabaseConfig } from "@/lib/supabase/config";
 
@@ -13,6 +14,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    if (!isProductUuid(id)) {
+      return NextResponse.json([]);
+    }
     const { url, anonKey } = getPublicSupabaseConfig();
     const supabase = createClient(url, anonKey);
 
