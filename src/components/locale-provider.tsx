@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -27,6 +27,30 @@ type LocaleContextValue = {
 };
 
 const region = getActiveRegion();
+const LOCALE_EVENT = "clearcart:locale-changed";
+
+function subscribeLocale(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(LOCALE_EVENT, onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener(LOCALE_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
+
+function readClientLocale(): AppLocale {
+  if (typeof window === "undefined") return "en";
+  try {
+    return normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
+
+function readServerLocale(): AppLocale {
+  return "en";
+}
 
 const LocaleContext = createContext<LocaleContextValue>({
   locale: "en",
@@ -37,24 +61,18 @@ const LocaleContext = createContext<LocaleContextValue>({
 });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<AppLocale>("en");
+  const locale = useSyncExternalStore(subscribeLocale, readClientLocale, readServerLocale);
 
   useEffect(() => {
-    try {
-      const stored = normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY));
-      setLocaleState(stored);
-      document.documentElement.lang = stored;
-    } catch {
-      // Ignore storage access errors in restricted modes.
-    }
-  }, []);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = useCallback((next: AppLocale) => {
     const valid = normalizeLocale(next);
-    setLocaleState(valid);
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, valid);
       document.documentElement.lang = valid;
+      window.dispatchEvent(new Event(LOCALE_EVENT));
     } catch {
       // Ignore storage access errors.
     }

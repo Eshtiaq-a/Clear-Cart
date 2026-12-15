@@ -27,6 +27,7 @@ export function SellerOrdersPanel() {
   const [error, setError] = useState("");
 
   const loadOrders = useCallback(async () => {
+    await Promise.resolve();
     setLoading(true);
     setError("");
     try {
@@ -44,7 +45,14 @@ export function SellerOrdersPanel() {
   }, []);
 
   useEffect(() => {
-    void loadOrders();
+    let cancelled = false;
+    void (async () => {
+      await loadOrders();
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadOrders]);
 
   async function transitionOrder(orderId: string, status: "confirmed" | "delivered") {

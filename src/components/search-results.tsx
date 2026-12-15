@@ -49,16 +49,13 @@ export function SearchResults({ initialCatalog }: { initialCatalog?: readonly Pr
   const [urgency, setUrgency] = useState<UrgencyPreset>(
     (params.get("urgency") as UrgencyPreset) || "",
   );
-  const [catalog, setCatalog] = useState<Product[]>(() => (initialCatalog ? [...initialCatalog] : []));
+  const [fetchedCatalog, setFetchedCatalog] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(!initialCatalog);
   const [loadError, setLoadError] = useState("");
+  const catalog = initialCatalog ?? fetchedCatalog;
 
   useEffect(() => {
-    if (initialCatalog) {
-      setCatalog([...initialCatalog]);
-      setIsLoading(false);
-      return;
-    }
+    if (initialCatalog) return;
     let active = true;
 
     async function loadCatalog() {
@@ -66,7 +63,7 @@ export function SearchResults({ initialCatalog }: { initialCatalog?: readonly Pr
         const response = await fetch("/api/products");
         if (!response.ok) throw new Error("Unable to load products");
         const data = (await response.json()) as Product[];
-        if (active) setCatalog(data);
+        if (active) setFetchedCatalog(data);
       } catch (error) {
         console.error("All Deals catalog fetch error:", error);
         if (active) {

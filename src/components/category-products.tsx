@@ -14,16 +14,13 @@ export function CategoryProducts({
   initialProducts?: readonly Product[];
 }) {
   const name = categoryNameFromSlug(category);
-  const [products, setProducts] = useState<Product[]>(() => (initialProducts ? [...initialProducts] : []));
+  const [fetchedProducts, setFetchedProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(!initialProducts);
   const [error, setError] = useState("");
+  const products = initialProducts ?? fetchedProducts;
 
   useEffect(() => {
-    if (initialProducts) {
-      setProducts([...initialProducts]);
-      setIsLoading(false);
-      return;
-    }
+    if (initialProducts) return;
     let active = true;
 
     async function loadProducts() {
@@ -34,7 +31,7 @@ export function CategoryProducts({
         const response = await fetch(url);
         if (!response.ok) throw new Error("Unable to load products");
         const data = await response.json() as Product[];
-        if (active) setProducts(data);
+        if (active) setFetchedProducts(data);
       } catch (caughtError) {
         console.error("Category products fetch error:", caughtError);
         if (active) {
@@ -49,7 +46,7 @@ export function CategoryProducts({
     return () => {
       active = false;
     };
-  }, [name]);
+  }, [name, initialProducts]);
 
   return (
     <MarketplaceShell>
