@@ -20,6 +20,7 @@ import {
 } from "@/components/home-impact-stats";
 import { EndingSoonLabel } from "@/components/ending-soon-label";
 import { HomePersonalRails } from "@/components/home-personal";
+import { SmartBasketTriggerButton } from "@/components/smart-basket-trigger";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { getCachedPlatformImpact, getCachedPublicCatalog } from "@/lib/cached-marketplace";
 import { selectEndingSoon } from "@/lib/ending-soon";
@@ -254,6 +255,7 @@ export default function Home() {
             <Link className="button button-primary" href="/search">
               Browse deals <Icon name="arrow" size={17} />
             </Link>
+            <SmartBasketTriggerButton />
             <Link className="text-link light" href="/seller">
               Sell surplus stock <Icon name="arrow" size={16} />
             </Link>

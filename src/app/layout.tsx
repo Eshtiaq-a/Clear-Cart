@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
+import { AiChatbot } from "@/components/ai-chatbot";
 import { CartProvider } from "@/components/cart-provider";
 import { LocaleProvider } from "@/components/locale-provider";
 
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <LocaleProvider>
-          <CartProvider>{children}</CartProvider>
+          <CartProvider>
+            {children}
+            <AiChatbot />
+          </CartProvider>
         </LocaleProvider>
       </body>
     </html>
