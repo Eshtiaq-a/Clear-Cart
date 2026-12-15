@@ -5,6 +5,7 @@ import {
   formatEndingSoonRemaining,
   labelledDayEndUtc,
   selectEndingSoon,
+  sellByDeadlineUtc,
 } from "./ending-soon.ts";
 
 const noonDhaka = new Date("2026-12-15T06:00:00.000Z");
@@ -29,6 +30,49 @@ describe("ending soon", () => {
     assert.deepEqual(items.map((entry) => entry.item.id), ["today", "tomorrow"]);
     assert.ok(items.every((entry) => entry.remainingMs > 0 && entry.remainingMs <= 48 * 60 * 60 * 1000));
     assert.match(items[0].label, /left/);
+  });
+
+  it("closes best-before at the next Dhaka midnight, not UTC midnight", () => {
+    const end = sellByDeadlineUtc("2026-12-18", "best_before");
+    assert.equal(end?.toISOString(), "2026-12-18T18:00:00.000Z");
+    assert.equal(new Date("2026-12-19T00:00:00+06:00").toISOString(), end?.toISOString());
+
+    const eveningDhaka = new Date("2026-12-18T12:00:00.000Z");
+    const stillOpen = selectEndingSoon([
+      { id: "milk", name: "Milk", category: "Groceries & Food", expiryDate: "2026-12-18", dateType: "best_before", stock: 1 },
+    ], eveningDhaka);
+    assert.equal(stillOpen.length, 1);
+    assert.equal(stillOpen[0]?.remainingMs, 6 * 60 * 60 * 1000);
+    assert.equal(stillOpen[0]?.endsAt, "2026-12-18T18:00:00.000Z");
+
+    const lastSecond = new Date("2026-12-18T17:59:59.000Z");
+    assert.equal(lastSecond.toISOString(), new Date("2026-12-18T23:59:59+06:00").toISOString());
+    assert.equal(selectEndingSoon([
+      { id: "milk", name: "Milk", category: "Groceries & Food", expiryDate: "2026-12-18", dateType: "best_before", stock: 1 },
+    ], lastSecond).length, 1);
+
+    const nextMidnight = new Date("2026-12-18T18:00:00.000Z");
+    assert.equal(selectEndingSoon([
+      { id: "milk", name: "Milk", category: "Groceries & Food", expiryDate: "2026-12-18", dateType: "best_before", stock: 1 },
+    ], nextMidnight).length, 0);
+  });
+
+  it("closes use-by when the two-day delivery lead runs out, not at the labelled midnight", () => {
+    const end = sellByDeadlineUtc("2026-12-18", "use_by");
+    assert.equal(end?.toISOString(), "2026-12-16T18:00:00.000Z");
+    assert.equal(new Date("2026-12-17T00:00:00+06:00").toISOString(), end?.toISOString());
+
+    const stillTwoDays = new Date("2026-12-16T12:00:00.000Z");
+    const open = selectEndingSoon([
+      { id: "yogurt", name: "Yogurt", category: "Groceries & Food", expiryDate: "2026-12-18", dateType: "use_by", stock: 2 },
+    ], stillTwoDays);
+    assert.equal(open.length, 1);
+    assert.equal(open[0]?.remainingMs, 6 * 60 * 60 * 1000);
+
+    const leadElapsed = new Date("2026-12-16T18:00:00.000Z");
+    assert.equal(selectEndingSoon([
+      { id: "yogurt", name: "Yogurt", category: "Groceries & Food", expiryDate: "2026-12-18", dateType: "use_by", stock: 2 },
+    ], leadElapsed).length, 0);
   });
 
   it("does not invent a duration outside the window", () => {

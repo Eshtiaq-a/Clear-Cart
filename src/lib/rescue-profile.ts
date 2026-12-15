@@ -1,15 +1,14 @@
-import { isCompletedOrderStatus, isFoodWasteCategory, lineItemSavingsBdt } from "./impact.ts";
+import {
+  co2eFromFoodWasteKg,
+  IMPACT_ESTIMATE_CITATION,
+  isCompletedOrderStatus,
+  lineItemSavingsBdt,
+  wasteKgForQuantity,
+} from "./impact.ts";
 import { MARKET_TIME_ZONE } from "./expiry.ts";
 
-/**
- * Too Good To Go's published factor: rescuing 1 kg of food helps avoid 2.7 kg CO₂e
- * (Mérieux NutriSciences | Blonk, 2024). Used only when a food line's weight is known.
- * https://www.toogoodtogo.com/en-gb/about-us/our-impact-calculation
- */
-export const TGTG_CO2E_PER_KG = 2.7;
-
-export const RESCUE_CO2_NOTE =
-  `Estimate only: ${TGTG_CO2E_PER_KG} kg CO₂e per kg of food, the Too Good To Go factor. Counted only for Groceries & Food sold by the kilogram. Piece-sized food is omitted because its weight is not known. Not a Bangladesh measurement and not a certification.`;
+/** Same wording as the homepage and product estimate. Not a separate factor. */
+export const RESCUE_CO2_NOTE = IMPACT_ESTIMATE_CITATION;
 
 export type RescueLine = {
   category?: string | null;
@@ -34,7 +33,8 @@ export type RescueBadge = {
 export type RescueProfile = {
   itemsRescued: number;
   moneySavedBdt: number;
-  knownFoodKg: number;
+  /** Estimated food mass. Kilograms are listed weight; pieces use the shared 0.5 kg assumption. */
+  estimatedFoodKg: number;
   /** Null when no food line had a known kilogram weight. */
   co2eKg: number | null;
   co2eNote: string;
@@ -101,7 +101,7 @@ export function buildRescueProfile(
   const now = options?.now ?? new Date();
   let itemsRescued = 0;
   let moneySavedBdt = 0;
-  let knownFoodKg = 0;
+  let estimatedFoodKg = 0;
   let completedOrders = 0;
   const completedAt: Date[] = [];
 
@@ -120,16 +120,12 @@ export function buildRescueProfile(
         price: item.price,
         originalPrice: item.originalPrice,
       });
-      if (isFoodWasteCategory(item.category) && item.stockUnit === "kg") {
-        knownFoodKg += quantity;
-      }
+      estimatedFoodKg += wasteKgForQuantity(quantity, item.category, item.stockUnit === "kg" ? "kg" : "piece");
     }
   }
 
   const streak = weeklyRescueStreak(completedAt, now);
-  const co2eKg = knownFoodKg > 0
-    ? Math.round(knownFoodKg * TGTG_CO2E_PER_KG * 10) / 10
-    : null;
+  const co2eKg = estimatedFoodKg > 0 ? co2eFromFoodWasteKg(estimatedFoodKg) : null;
   const referralCount = Math.max(0, options?.referralCount || 0);
   const badges: RescueBadge[] = [];
   if (completedOrders >= 1) {
@@ -171,7 +167,7 @@ export function buildRescueProfile(
   return {
     itemsRescued,
     moneySavedBdt: Math.round(moneySavedBdt),
-    knownFoodKg: Math.round(knownFoodKg * 10) / 10,
+    estimatedFoodKg: Math.round(estimatedFoodKg * 10) / 10,
     co2eKg,
     co2eNote: RESCUE_CO2_NOTE,
     streakWeeks: streak.weeks,

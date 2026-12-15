@@ -1,5 +1,5 @@
 import { assessExpiryTransparency } from "./expiry-transparency.ts";
-import { MARKET_TIME_ZONE, parseExpiryDate } from "./expiry.ts";
+import { DELIVERY_LEAD_DAYS, MARKET_TIME_ZONE, parseExpiryDate } from "./expiry.ts";
 import { decideExpiryRequirement } from "./food-signals.ts";
 
 /** Real window: time left until the end of the labelled calendar day in Asia/Dhaka. */
@@ -23,21 +23,41 @@ export type EndingSoonEntry<T> = {
 };
 
 /**
- * The labelled date has no clock time. Treat it as ending at midnight at the
- * close of that Asia/Dhaka civil day (UTC+6, no DST).
+ * 00:00 on a civil date in Asia/Dhaka (UTC+6, no DST), as a UTC instant.
+ * Date.UTC normalizes a negative hour, so hour -6 is 18:00 UTC the previous day.
  */
-export function labelledDayEndUtc(expiry?: string | null): Date | null {
+export function dhakaMidnightUtc(year: number, monthIndex: number, day: number): Date {
+  return new Date(Date.UTC(year, monthIndex, day, -6, 0, 0, 0));
+}
+
+/**
+ * When this listing stops being sellable, using the same calendar rules as
+ * assessExpiryTransparency (commit 508b14f).
+ *
+ * Best before stays sellable through the labelled Dhaka day, so the window
+ * closes at 00:00 the next day (2026-12-18 ends at 2026-12-19T00:00:00+06:00,
+ * which is 2026-12-18T18:00:00.000Z). That is not UTC midnight: UTC midnight
+ * on the labelled date is 06:00 in Dhaka.
+ *
+ * Use-by and legacy dates need DELIVERY_LEAD_DAYS (2) remaining. They stop
+ * being sellable at 00:00 Asia/Dhaka on the day that count drops below 2,
+ * which is the start of the day before the label.
+ */
+export function sellByDeadlineUtc(expiry?: string | null, dateType?: string | null): Date | null {
   const parsed = parseExpiryDate(expiry);
   if (!parsed) return null;
-  return new Date(Date.UTC(
-    parsed.getUTCFullYear(),
-    parsed.getUTCMonth(),
-    parsed.getUTCDate(),
-    18,
-    0,
-    0,
-    0,
-  ));
+  const year = parsed.getUTCFullYear();
+  const month = parsed.getUTCMonth();
+  const day = parsed.getUTCDate();
+  if (dateType === "best_before") {
+    return dhakaMidnightUtc(year, month, day + 1);
+  }
+  return dhakaMidnightUtc(year, month, day - (DELIVERY_LEAD_DAYS - 1));
+}
+
+/** End of a best-before labelled day: the next Asia/Dhaka midnight. */
+export function labelledDayEndUtc(expiry?: string | null): Date | null {
+  return sellByDeadlineUtc(expiry, "best_before");
 }
 
 export function formatEndingSoonRemaining(remainingMs: number): string | null {
@@ -56,8 +76,9 @@ export function formatEndingSoonRemaining(remainingMs: number): string | null {
 export function endingSoonDeadline(
   expiry: string | null | undefined,
   now = new Date(),
+  dateType?: string | null,
 ): { endsAt: string; remainingMs: number; label: string } | null {
-  const end = labelledDayEndUtc(expiry);
+  const end = sellByDeadlineUtc(expiry, dateType);
   if (!end) return null;
   const remainingMs = end.getTime() - now.getTime();
   const duration = formatEndingSoonRemaining(remainingMs);
@@ -96,7 +117,7 @@ export function selectEndingSoon<T extends EndingSoonCandidate>(
       date_type: item.dateType,
     }, now);
     if (!transparency.isPurchasable) continue;
-    const deadline = endingSoonDeadline(item.expiryDate, now);
+    const deadline = endingSoonDeadline(item.expiryDate, now, item.dateType);
     if (!deadline) continue;
     selected.push({ item, ...deadline });
   }
