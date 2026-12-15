@@ -1,5 +1,7 @@
 # Clear Cart AI — Independent 3-Mode Comparison Report
 
+> The 99.79 figures below are the local rules engine. Live Gemini was not run for this file. Do not describe them as Gemini accuracy.
+
 Generated: 2026-12-10T14:02:05.770Z · Dataset: `clearcart-evals-v2.0.0` (36 cases)
 
 > Each mode is evaluated and reported independently. Rules-only results are never labeled as Gemini results.

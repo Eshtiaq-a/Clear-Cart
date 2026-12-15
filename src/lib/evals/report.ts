@@ -33,6 +33,7 @@ export function renderMarkdownReport(
     `# Clear Cart AI Evaluation Report — \`${run.runId}\``,
     "",
     `- **Timestamp:** ${run.timestamp} (Reference UTC Date: \`${run.referenceDateUtc}\`)`,
+    `- **What this score measures:** ${run.config.executionMode === "gemini-live" && run.environment.modelSource !== "local-rules-engine" ? "This run called live Gemini." : "This run benchmarks the local rules engine. It is not a Gemini accuracy score. Live Gemini was not used, or fell back to rules."}`,
     `- **Model / Execution Source:** \`${run.environment.modelName}\` (\`${run.environment.modelSource}\`, mode=\`${run.config.executionMode}\`)`,
     `- **Semantic Grader:** ${run.environment.semanticGraderUsed}`,
     `- **Dataset Version:** \`${run.versions.datasetVersion}\` (${agg.totalCases} cases: ${agg.verifiedCases} manually verified, ${agg.unverifiedCases} unverified)`,

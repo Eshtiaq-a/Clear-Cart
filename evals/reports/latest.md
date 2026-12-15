@@ -1,5 +1,7 @@
 # Clear Cart AI Evaluation Report — `eval-2026-12-10T14-02-05-430ebb`
 
+> **Rules engine only.** This 99.79 score benchmarks `clearcart-local-rules-engine-v1`. Gemini calls succeeded: 0. It is not a measure of live Gemini accuracy. Run `npm run eval:ai:live` when `GEMINI_API_KEY` is set; that command refuses to invent a score if the key is missing.
+
 - **Timestamp:** 2026-12-10T14:02:05.944Z (Reference UTC Date: `2026-12-10`)
 - **Model / Execution Source:** `clearcart-local-rules-engine-v1` (`local-rules-engine`, mode=`auto`)
 - **Semantic Grader:** offline-hybrid (domain-synonym token cosine + char-3gram cosine + polarity/numeric guards)
