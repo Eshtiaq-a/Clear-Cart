@@ -120,8 +120,10 @@ const TINY_PNG_BASE64 =
 export async function runFallbackReliabilitySuite(): Promise<FallbackReliabilityReport> {
   const originalFetch = globalThis.fetch;
   const savedKey = process.env.GEMINI_API_KEY;
+  const savedNvidia = process.env.NVIDIA_API_KEY;
   const events: FallbackEventRecord[] = [];
 
+  delete process.env.NVIDIA_API_KEY;
   process.env.GEMINI_API_KEY = "eval-simulated-test-key-not-real";
 
   try {
@@ -206,6 +208,8 @@ export async function runFallbackReliabilitySuite(): Promise<FallbackReliability
     } else {
       process.env.GEMINI_API_KEY = savedKey;
     }
+    if (savedNvidia === undefined) delete process.env.NVIDIA_API_KEY;
+    else process.env.NVIDIA_API_KEY = savedNvidia;
   }
 
   const safeFallbackCount = events.filter((e) => e.safeOutputValid).length;

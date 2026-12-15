@@ -202,13 +202,15 @@ describe("Phase 2 robustness: consistency & simulated Gemini fallback reliabilit
       GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
       GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
     };
+    const savedNvidia = process.env.NVIDIA_API_KEY;
+    delete process.env.NVIDIA_API_KEY;
     delete process.env.GEMINI_API_KEY;
     delete process.env.GOOGLE_API_KEY;
     delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     try {
       await assert.rejects(
         () => runClearCartEvaluation({ executionMode: "gemini-live" }, { saveArtifacts: false }),
-        /GEMINI_API_KEY is not configured/,
+        /no model API key is configured/,
       );
     } finally {
       if (saved.GEMINI_API_KEY !== undefined) process.env.GEMINI_API_KEY = saved.GEMINI_API_KEY;
@@ -216,6 +218,8 @@ describe("Phase 2 robustness: consistency & simulated Gemini fallback reliabilit
       if (saved.GOOGLE_GENERATIVE_AI_API_KEY !== undefined) {
         process.env.GOOGLE_GENERATIVE_AI_API_KEY = saved.GOOGLE_GENERATIVE_AI_API_KEY;
       }
+      if (savedNvidia === undefined) delete process.env.NVIDIA_API_KEY;
+      else process.env.NVIDIA_API_KEY = savedNvidia;
     }
   });
 });

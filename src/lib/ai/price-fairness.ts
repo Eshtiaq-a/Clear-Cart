@@ -1,6 +1,10 @@
+import { originalPriceCap } from "../price-caps.ts";
 import { computeSuggestedPrice } from "../pricing.ts";
 import { normalizeProse, normalizeProseList } from "../prose.ts";
-import { extractJsonObject, generateGeminiText, isGeminiConfigured } from "./gemini.ts";
+import { extractJsonObject } from "./gemini.ts";
+import { generateAssistantText, isModelProviderConfigured, type ModelBackedSource } from "./provider.ts";
+
+export { originalPriceCap };
 
 export type PriceFairnessInput = {
   name: string;
@@ -20,7 +24,7 @@ export type PriceFairnessResult = {
   summary: string;
   reasons: string[];
   suggestedPrice: number;
-  source: "gemini" | "rules";
+  source: ModelBackedSource | "rules";
   /** Always heuristic — never a live competitor market feed. */
   recommendationBasis: "heuristic";
   requiresSellerConfirmation: true;
@@ -33,36 +37,6 @@ const FAIRNESS_LABELS = new Set<PriceFairnessResult["label"]>([
   "too-high",
   "blocked",
 ]);
-
-/**
- * Generous single-item ceilings in BDT. Above these, a "discount" is more
- * likely an inflated original price than a real clearance deal.
- */
-const ORIGINAL_PRICE_CAP: Record<string, number> = {
-  "Groceries & Food": 20_000,
-  "Beauty & Personal Care": 25_000,
-  "Baby & Kids": 20_000,
-  Electronics: 300_000,
-  Smartphones: 250_000,
-  "Laptops & Computers": 350_000,
-  Accessories: 50_000,
-  "Fashion & Clothing": 40_000,
-  Shoes: 30_000,
-  "Books & Stationery": 8_000,
-  Furniture: 250_000,
-  "Home & Living": 80_000,
-  "Kitchen & Appliances": 150_000,
-  Gaming: 120_000,
-  "Sports & Fitness": 80_000,
-  "Travel & Lifestyle": 80_000,
-};
-
-const DEFAULT_ORIGINAL_CAP = 200_000;
-
-export function originalPriceCap(category?: string | null): number {
-  const name = (category || "").trim();
-  return ORIGINAL_PRICE_CAP[name] ?? DEFAULT_ORIGINAL_CAP;
-}
 
 export function normalizeFairnessLabel(value: unknown): PriceFairnessResult["label"] | null {
   return typeof value === "string" && FAIRNESS_LABELS.has(value as PriceFairnessResult["label"])
@@ -217,6 +191,7 @@ type FairnessNarrative = {
 export function applyFairnessNarrative(
   rules: PriceFairnessResult,
   narrative: FairnessNarrative | null,
+  source: ModelBackedSource = "gemini",
 ): PriceFairnessResult {
   if (!narrative?.summary || rules.label === "blocked") return rules;
   const modelLabel = normalizeFairnessLabel(narrative.label);
@@ -238,13 +213,13 @@ export function applyFairnessNarrative(
     reasons,
     suggestedPrice: rules.suggestedPrice,
     label: rules.label,
-    source: "gemini",
+    source,
   };
 }
 
 export async function assessPriceFairness(input: PriceFairnessInput): Promise<PriceFairnessResult> {
   const fallback = buildRuleBasedPriceFairness(input);
-  if (fallback.label === "blocked" || fallback.suggestedPrice <= 0 || !isGeminiConfigured()) {
+  if (fallback.label === "blocked" || fallback.suggestedPrice <= 0 || !isModelProviderConfigured()) {
     return fallback;
   }
 
@@ -278,10 +253,10 @@ ${JSON.stringify({
 `;
 
   try {
-    const text = await generateGeminiText(prompt, { temperature: 0.2 });
-    if (!text) return fallback;
-    const parsed = extractJsonObject<FairnessNarrative>(text);
-    return applyFairnessNarrative(fallback, parsed);
+    const generated = await generateAssistantText(prompt, { temperature: 0.2, maxOutputTokens: 384 });
+    if (!generated?.text) return fallback;
+    const parsed = extractJsonObject<FairnessNarrative>(generated.text);
+    return applyFairnessNarrative(fallback, parsed, generated.provider);
   } catch (error) {
     console.warn("Gemini price fairness fell back to rules:", error);
     return fallback;

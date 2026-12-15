@@ -154,6 +154,14 @@ describe("AI price fairness (rules fallback)", () => {
     assert.equal(explained.label, rules.label);
     assert.equal(explained.score, rules.score + 3);
     assert.equal(explained.source, "gemini");
+    const nvidia = applyFairnessNarrative(rules, {
+      label: rules.label,
+      score: rules.score,
+      summary: "The listed price is close to the suggestion.",
+      reasons: ["Listed near the heuristic suggestion."],
+    }, "nvidia");
+    assert.equal(nvidia.label, rules.label);
+    assert.equal(nvidia.source, "nvidia");
     assert.ok(explained.reasons.some((reason) => reason.includes(" ")));
   });
 });

@@ -1,4 +1,4 @@
-import { isGeminiConfigured } from "../ai/gemini.ts";
+import { clearProviderEnv, isModelProviderConfigured, restoreProviderEnv, snapshotProviderEnv } from "../ai/provider.ts";
 import { loadEvalDataset } from "./dataset.ts";
 import { evaluateHallucinations, evaluateHierarchyAndStructure, evaluateNodeAccuracy, evaluateRelationshipAccuracy } from "./metrics.ts";
 import { executeProductionPipelineCase } from "./runner.ts";
@@ -17,7 +17,7 @@ export type CaseConsistencyResult = {
   fallbackRate: number;
   observedCategories: string[];
   observedFairnessLabels: string[];
-  observedSources: Array<"gemini" | "rules" | "none">;
+  observedSources: Array<"nvidia" | "gemini" | "rules" | "none">;
 };
 
 export type ConsistencyReport = {
@@ -69,21 +69,15 @@ export async function runConsistencyEvaluation(options?: {
   const repetitions = Math.max(2, Math.min(10, options?.repetitions ?? 3));
   const referenceDateUtc = options?.referenceDateUtc ?? "2026-12-10";
 
-  if (mode === "gemini-live" && !isGeminiConfigured()) {
+  if (mode === "gemini-live" && !isModelProviderConfigured()) {
     throw new Error(
-      "Consistency check in 'gemini-live' mode requires GEMINI_API_KEY in the environment.",
+      "Consistency check in 'gemini-live' mode requires NVIDIA_API_KEY or GEMINI_API_KEY in the environment.",
     );
   }
 
-  const savedKeys = {
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
-    GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-  };
+  const savedKeys = snapshotProviderEnv();
   if (mode === "rules-only") {
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.GOOGLE_API_KEY;
-    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    clearProviderEnv();
   }
 
   try {
@@ -96,7 +90,7 @@ export async function runConsistencyEvaluation(options?: {
       const observedCategories: string[] = [];
       const observedFairnessLabels: string[] = [];
       const observedDescriptions: string[] = [];
-      const observedSources: Array<"gemini" | "rules" | "none"> = [];
+      const observedSources: Array<"nvidia" | "gemini" | "rules" | "none"> = [];
       const hallucRates: number[] = [];
       let schemaFailures = 0;
 
@@ -166,12 +160,6 @@ export async function runConsistencyEvaluation(options?: {
       cases: caseResults,
     };
   } finally {
-    if (mode === "rules-only") {
-      if (savedKeys.GEMINI_API_KEY !== undefined) process.env.GEMINI_API_KEY = savedKeys.GEMINI_API_KEY;
-      if (savedKeys.GOOGLE_API_KEY !== undefined) process.env.GOOGLE_API_KEY = savedKeys.GOOGLE_API_KEY;
-      if (savedKeys.GOOGLE_GENERATIVE_AI_API_KEY !== undefined) {
-        process.env.GOOGLE_GENERATIVE_AI_API_KEY = savedKeys.GOOGLE_GENERATIVE_AI_API_KEY;
-      }
-    }
+    if (mode === "rules-only") restoreProviderEnv(savedKeys);
   }
 }

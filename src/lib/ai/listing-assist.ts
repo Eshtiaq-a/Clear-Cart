@@ -3,7 +3,8 @@ import { assessExpiryTransparency } from "../expiry-transparency.ts";
 import { decideExpiryRequirement } from "../food-signals.ts";
 import { unsupportedClaimPattern } from "../listing-quality.ts";
 import { normalizeProse, normalizeProseList } from "../prose.ts";
-import { extractJsonObject, generateGeminiText, isGeminiConfigured } from "./gemini.ts";
+import { extractJsonObject } from "./gemini.ts";
+import { generateAssistantText, isModelProviderConfigured, type ModelBackedSource } from "./provider.ts";
 
 export type ListingAssistInput = {
   name: string;
@@ -23,7 +24,7 @@ export type ListingAssistResult = {
   demand_level: "low" | "medium" | "high";
   listing_tips: string[];
   quality_flags: string[];
-  source: "gemini" | "rules";
+  source: ModelBackedSource | "rules";
   /** Why Gemini was not used, when source is rules. */
   fallbackReason?: string;
   /** Server decision. A model category cannot turn this off. */
@@ -366,10 +367,10 @@ export function buildRuleBasedListingAssist(
 }
 
 export async function assistListing(input: ListingAssistInput): Promise<ListingAssistResult> {
-  if (!isGeminiConfigured()) {
+  if (!isModelProviderConfigured()) {
     return buildRuleBasedListingAssist(
       input,
-      "Gemini is not connected. Add GEMINI_API_KEY in Vercel Environment Variables (Production) and redeploy.",
+      "No AI provider is connected. Set NVIDIA_API_KEY (preferred) or GEMINI_API_KEY on the server. Local rules are still drafting this listing.",
     );
   }
 
@@ -398,13 +399,13 @@ ${JSON.stringify({
 </seller_data>`;
 
   try {
-    const text = await generateGeminiText(prompt, {
+    const generated = await generateAssistantText(prompt, {
       temperature: 0.3,
-      json: true,
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
+      maxOutputTokens: 512,
+      geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     });
-    if (!text) {
-      return buildRuleBasedListingAssist(input, "Gemini returned an empty response.");
+    if (!generated?.text) {
+      return buildRuleBasedListingAssist(input, "The model returned an empty response.");
     }
     const parsed = extractJsonObject<{
       description?: string;
@@ -412,9 +413,9 @@ ${JSON.stringify({
       demand_level?: string;
       listing_tips?: string[];
       quality_flags?: string[];
-    }>(text);
-    if (!parsed?.description?.trim()) {
-      return buildRuleBasedListingAssist(input, "Gemini response could not be parsed as listing JSON.");
+    }>(generated.text);
+    if (typeof parsed?.description !== "string" || !parsed.description.trim()) {
+      return buildRuleBasedListingAssist(input, "Model response could not be parsed as listing JSON.");
     }
 
     const sanitized = sanitizeListingAssistResult(input, {
@@ -427,15 +428,15 @@ ${JSON.stringify({
     if (!sanitized) {
       return buildRuleBasedListingAssist(
         input,
-        "Gemini draft looked ungrounded or invented unsupported claims — used the local draft instead.",
+        "The model draft looked ungrounded or invented unsupported claims — used the local draft instead.",
       );
     }
-    return sanitized;
+    return { ...sanitized, source: generated.provider };
   } catch (error) {
-    console.warn("Gemini listing assist fell back to rules:", error);
+    console.warn("Listing assist fell back to rules:", error);
     return buildRuleBasedListingAssist(
       input,
-      "Gemini is busy right now — filled a local draft instead. Try Generate with AI again in a moment.",
+      "The model is busy right now — filled a local draft instead. Try Generate with AI again in a moment.",
     );
   }
 }

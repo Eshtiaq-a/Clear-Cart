@@ -13,7 +13,8 @@
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs&logoColor=white" alt="Next.js" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Supabase-Auth_%2B_Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/Gemini-AI-4285F4?logo=google&logoColor=white" alt="Gemini" />
+  <img src="https://img.shields.io/badge/NVIDIA%20NIM-AI-76B900?logo=nvidia&logoColor=white" alt="NVIDIA NIM" />
+  <img src="https://img.shields.io/badge/Gemini-fallback-4285F4?logo=google&logoColor=white" alt="Gemini fallback" />
   <img src="https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white" alt="Vercel" />
 </p>
 
@@ -107,7 +108,7 @@ Checkout is **Cash on Delivery (COD)** for a Dhaka-first experience.
 | Frontend | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4 |
 | Backend / Auth / DB | Supabase (Auth, Postgres, RLS) |
-| AI | Google Gemini (+ local pricing fallback) |
+| AI | NVIDIA NIM, then Google Gemini, then local pricing rules |
 | Hosting | Vercel |
 
 ---
@@ -124,6 +125,18 @@ npm run dev
 
 Fill `.env.local` with your public Supabase URL and anon key (see `.env.example`).  
 Open [http://localhost:3000](http://localhost:3000).
+
+### AI provider
+
+Listing assist, price-fairness narration, and product recognition try providers in this order:
+
+1. **NVIDIA NIM** when `NVIDIA_API_KEY` is set (keys start with `nvapi-`). OpenAI-compatible base URL `https://integrate.api.nvidia.com/v1`.
+2. **Gemini** when `GEMINI_API_KEY` is set and NIM is unset or fails.
+3. **Local rules** when neither key is set. The app still lists, prices, and publishes.
+
+Set the key in **Vercel → Project Settings → Environment Variables** for **Production** and **Preview**, and in `.env.local` locally. Optional model overrides: `NVIDIA_TEXT_MODEL` (default `nvidia/nemotron-3-ultra-550b-a55b`) and `NVIDIA_VISION_MODEL` (default `nvidia/nemotron-3.5-super-vl-120b-a12b`). The older `meta/llama-3.3-70b-instruct` and `meta/llama-3.2-90b-vision-instruct` ids are retired on NIM. These names must not use the `NEXT_PUBLIC_` prefix.
+
+`GET /api/ai/status` reports the active provider and model ids. It never returns the key. With no keys the `provider` field is `rules`.
 
 ```bash
 npm run typecheck
