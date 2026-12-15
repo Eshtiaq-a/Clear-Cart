@@ -3488,3 +3488,168 @@ input:focus-visible {
   font-size: 0.84rem;
   padding: 7px 9px;
 }
+
+
+/* Interactive AI Pricing Simulator & Judge Showcase */
+.showcase-page {
+  display: grid;
+  gap: 28px;
+}
+.sim-card {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+}
+.sim-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.sim-header h2 {
+  font-size: 1.45rem;
+  margin: 4px 0 6px;
+}
+.sim-header p {
+  color: var(--muted);
+  margin: 0;
+  max-width: 640px;
+}
+.sim-urgency-badge {
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 12px;
+}
+.sim-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+}
+.sim-controls {
+  display: grid;
+  gap: 14px;
+}
+.sim-slider-label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+.sim-slider-label input[type="range"] {
+  accent-color: var(--forest);
+  width: 100%;
+}
+.sim-scale {
+  color: var(--muted);
+  display: flex;
+  font-size: 0.72rem;
+  justify-content: space-between;
+}
+.sim-row-2 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+}
+.sim-row-3 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.sim-controls label {
+  display: grid;
+  font-size: 0.78rem;
+  font-weight: 600;
+  gap: 4px;
+}
+.sim-controls select,
+.sim-controls input[type="number"] {
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+}
+.sim-output {
+  background: var(--mint);
+  border: 1px solid color-mix(in srgb, var(--forest) 25%, var(--line));
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+.sim-output.sim-blocked {
+  background: #fdf2f0;
+  border-color: #f3c6be;
+}
+.sim-price-hero span {
+  color: var(--muted);
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.sim-price-hero strong {
+  color: var(--forest);
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+}
+.sim-output.sim-blocked .sim-price-hero strong {
+  color: var(--error);
+}
+.sim-price-hero small {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.sim-blocked-pill {
+  color: var(--error) !important;
+}
+.sim-reasons {
+  display: grid;
+  font-size: 0.84rem;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+}
+.sim-impact-strip {
+  background: var(--cloud);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+}
+.sim-block-reason {
+  color: var(--error);
+  font-weight: 700;
+  margin: 0;
+}
+.sim-policy-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 0;
+}
+.showcase-pillars {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.showcase-pillar-card {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+}
+.showcase-pillar-card h3 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.showcase-pillar-card p {
+  color: var(--muted);
+  font-size: 0.86rem;
+  margin: 0;
+}

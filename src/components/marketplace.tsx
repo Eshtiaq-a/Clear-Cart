@@ -454,6 +454,7 @@ export function SiteFooter() {
           <strong>{tr("navShop")}</strong>
           <Link href="/search">All products</Link>
           <Link href="/search?sort=discount">Biggest discounts</Link>
+          <Link href="/showcase">Live AI Demo &amp; Simulator</Link>
           <Link href="/account/impact">{tr("myImpact")}</Link>
         </div>
         <div>
