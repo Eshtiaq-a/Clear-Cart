@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PriceFairnessPanel } from "@/components/price-fairness-panel";
 import { SellerAnalyticsPanel } from "@/components/seller-analytics";
+import { SellerBulkImportPanel } from "@/components/seller-bulk-import";
 import { SellerOrdersPanel } from "@/components/seller-orders-panel";
 import { ProductAnalyticsModal } from "@/components/product-analytics-modal";
 import { SmartRescueEngine } from "@/components/smart-rescue-engine";
@@ -70,7 +71,7 @@ export function SellerWorkspace({
   const router = useRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const expiryInputRef = useRef<HTMLInputElement>(null);
-  const [activeTab, setActiveTab] = useState<"create" | "inventory" | "orders" | "rescue" | "analytics">("create");
+  const [activeTab, setActiveTab] = useState<"create" | "inventory" | "orders" | "rescue" | "analytics" | "bulk">("create");
   const [isOneSnapping, setIsOneSnapping] = useState(false);
   const [products, setProducts] = useState<SellerProduct[]>(initialProducts);
   const [error, setError] = useState("");
@@ -848,6 +849,7 @@ export function SellerWorkspace({
               [
                 ["create", "✦ Quick List & 1-Snap AI"],
                 ["inventory", `📦 Inventory (${totalProducts})`],
+                ["bulk", "📑 Bulk CSV Import"],
                 ["orders", "🧾 Incoming Orders"],
                 ["rescue", `🚨 Smart Rescue (${inventoryRisk.atRiskCount})`],
                 ["analytics", "📈 Analytics"],
@@ -878,6 +880,15 @@ export function SellerWorkspace({
           {activeTab === "orders" && <SellerOrdersPanel />}
 
           {activeTab === "analytics" && <SellerAnalyticsPanel />}
+
+          {activeTab === "bulk" && (
+            <SellerBulkImportPanel
+              onImported={() => {
+                void loadProducts();
+                router.refresh();
+              }}
+            />
+          )}
 
           {activeTab === "create" && (
             <>

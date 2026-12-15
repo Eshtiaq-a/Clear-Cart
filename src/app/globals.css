@@ -3653,3 +3653,73 @@ input:focus-visible {
   font-size: 0.86rem;
   margin: 0;
 }
+
+
+/* B2B Bulk CSV Importer */
+.bulk-csv-card {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.bulk-csv-head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.bulk-csv-head h2 {
+  margin: 4px 0 6px;
+}
+.bulk-csv-head p {
+  color: var(--muted);
+  margin: 0;
+  max-width: 620px;
+}
+.bulk-file-btn {
+  cursor: pointer;
+}
+.bulk-csv-textarea {
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  padding: 12px;
+  width: 100%;
+}
+.bulk-preview-table-wrap {
+  overflow-x: auto;
+}
+.bulk-preview-table {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  width: 100%;
+}
+.bulk-preview-table th,
+.bulk-preview-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+}
+.bulk-row-invalid {
+  background: #fdf2f0;
+}
+.bulk-ok {
+  color: var(--forest);
+  font-weight: 700;
+}
+.bulk-err {
+  color: var(--error);
+  font-weight: 600;
+}
+.bulk-csv-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
