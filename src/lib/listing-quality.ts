@@ -1,6 +1,5 @@
 import {
   assessExpiryTransparency,
-  getCategoryExpiryPolicy,
   type ExpiryDateType,
 } from "./expiry-transparency.ts";
 import { marketplaceCategories } from "../data/categories.ts";
@@ -72,7 +71,6 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
   const priceFloor = input.price_floor === "" || input.price_floor == null
     ? 0
     : asNumber(input.price_floor);
-  const policy = getCategoryExpiryPolicy(category);
   const transparency = assessExpiryTransparency({
     name,
     description,

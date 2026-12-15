@@ -18,7 +18,7 @@ const FOOD_SIGNAL =
 const BEAUTY_NOT_FOOD =
   /\b(serum|lipstick|lip\s+balm|cleanser|moisturizer|moisturiser|sunscreen|shampoo|conditioner|lotion|face\s+wash|skincare|skin\s+care|cosmetic|perfume|deodorant)\b/i;
 
-const KNOWN_CATEGORIES = new Set(
+const KNOWN_CATEGORIES = new Set<string>(
   marketplaceCategories.filter((item) => item.slug !== "all").map((item) => item.name),
 );
 

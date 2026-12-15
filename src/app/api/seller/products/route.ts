@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
 import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
-import { resolveProductImageUrl } from "@/lib/product-image";
+import { safeDatabaseError, validatePublishableListing } from "@/lib/listing-validation";
+import { isAllowedProductImageUrl, resolveProductImageUrl } from "@/lib/product-image";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
-function supabaseErrorMessage(error: { message?: string; details?: string; hint?: string; code?: string } | null): string {
-  if (!error) return "Unable to create product";
-  return [error.message, error.details, error.hint].filter(Boolean).join(" — ")
-    || "Unable to create product";
+function supabaseErrorMessage(error: { message?: string } | null): string {
+  return safeDatabaseError(error, "Unable to create product");
 }
 
 function jsonError(message: string, status: number) {
@@ -36,7 +35,7 @@ export async function GET() {
         .order("created_at", { ascending: false });
       if (fallback.error) {
         return jsonError(
-          supabaseErrorMessage(fallback.error) || "Unable to load seller products",
+          "Unable to load seller products",
           500,
         );
       }
@@ -49,7 +48,7 @@ export async function GET() {
   } catch (error) {
     console.error("Unexpected seller products fetch error:", error);
     return jsonError(
-      error instanceof Error ? error.message : "Unable to load seller products",
+      "Unable to load seller products",
       500,
     );
   }
@@ -79,6 +78,7 @@ export async function POST(request: NextRequest) {
       batch_code,
       demand_level,
       price_floor,
+      confirm_category_change,
     } = body;
 
     if (
@@ -111,9 +111,11 @@ export async function POST(request: NextRequest) {
     const demandLevel = ["low", "medium", "high"].includes(demand_level)
       ? demand_level
       : "medium";
-    const imageUrl = resolveProductImageUrl(
-      typeof image_url === "string" ? image_url : "",
-    );
+    const rawImage = typeof image_url === "string" ? image_url.trim() : "";
+    if (rawImage && !isAllowedProductImageUrl(rawImage)) {
+      return jsonError("Use a Clear Cart image upload, or an https image from Unsplash or placehold.co.", 400);
+    }
+    const imageUrl = resolveProductImageUrl(rawImage);
 
     if (
       !Number.isFinite(originalPrice)
@@ -136,6 +138,31 @@ export async function POST(request: NextRequest) {
     if (priceFloor > originalPrice) {
       return jsonError("Price floor cannot be higher than the original price", 400);
     }
+    if (discountedPrice <= 0) {
+      return jsonError("Selling price must be greater than 0", 400);
+    }
+    if (stockValue <= 0) {
+      return jsonError("Stock must be greater than 0", 400);
+    }
+
+    const publishable = validatePublishableListing({
+      name: String(name),
+      description: String(description),
+      category: String(category),
+      original_price: originalPrice,
+      discounted_price: discountedPrice,
+      stock: stockValue,
+      stock_unit: stockUnit,
+      image_url: imageUrl,
+      expiry_date: typeof expiry_date === "string" ? expiry_date : null,
+      date_type: typeof date_type === "string" ? date_type : null,
+      storage_instructions: typeof storage_instructions === "string" ? storage_instructions : null,
+      product_condition: typeof product_condition === "string" ? product_condition : null,
+      manufacturing_date: typeof manufacturing_date === "string" ? manufacturing_date : null,
+      batch_code: typeof batch_code === "string" ? batch_code : null,
+      confirmCategoryChange: confirm_category_change === true,
+    });
+    if (!publishable.ok) return jsonError(publishable.error, 400);
 
     const expiryValidation = validateExpiryTransparencyFields({
       category: category.trim(),
@@ -169,6 +196,7 @@ export async function POST(request: NextRequest) {
       batch_code: expiryFields.batch_code,
       demand_level: demandLevel,
       price_floor: priceFloor,
+      category_override_confirmed: confirm_category_change === true,
     };
 
     const withoutTransparency = {
@@ -202,16 +230,6 @@ export async function POST(request: NextRequest) {
         expiry_date: expiryFields.expiry_date,
         demand_level: demandLevel,
         price_floor: priceFloor,
-      },
-      {
-        seller_id: user.id,
-        name: fullPayload.name,
-        description: fullPayload.description,
-        category: fullPayload.category,
-        original_price: originalPrice,
-        discounted_price: discountedPrice,
-        stock: Number.isInteger(stockValue) ? stockValue : Math.ceil(stockValue),
-        image_url: fullPayload.image_url,
       },
     ];
 
@@ -252,7 +270,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Unexpected seller product create error:", error);
     return jsonError(
-      error instanceof Error ? error.message : "Unable to create product",
+      "Unable to create product",
       500,
     );
   }
