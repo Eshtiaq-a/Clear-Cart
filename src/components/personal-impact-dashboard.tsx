@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ImpactCertificateCard } from "@/components/impact-certificate";
 import {
   formatCo2eKg,
   formatImpactMoney,
@@ -526,6 +527,14 @@ export function PersonalImpactDashboard() {
               </div>
             </dl>
           </section>
+
+          <ImpactCertificateCard
+            unitsRescued={report.totals.unitsRescued}
+            moneySaved={report.totals.moneySaved}
+            wasteKg={report.totals.wasteKg}
+            co2eKg={report.totals.co2eKg}
+            completedOrders={report.totals.completedOrders}
+          />
         </>
       )}
 

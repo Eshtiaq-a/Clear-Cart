@@ -1,17 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 import { estimateProductImpact, formatCo2eKg, formatWasteKg } from "@/lib/impact";
 import { computeSuggestedPrice } from "@/lib/pricing";
 
-function futureIsoDate(daysFromToday: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + daysFromToday);
-  return d.toISOString().slice(0, 10);
+function futureIsoDate(daysFromToday: number, baseIsoDate: string): string {
+  const [y, m, d] = baseIsoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 12) - 1, (d || 15) + daysFromToday));
+  return dt.toISOString().slice(0, 10);
 }
 
 export function PricingDecaySimulator() {
+  const [baseIsoDate, setBaseIsoDate] = useState("2026-12-15");
   const [daysLeft, setDaysLeft] = useState(5);
   const [dateType, setDateType] = useState<"best_before" | "use_by">("best_before");
   const [originalPrice, setOriginalPrice] = useState(500);
@@ -19,7 +20,17 @@ export function PricingDecaySimulator() {
   const [stock, setStock] = useState(24);
   const [demand, setDemand] = useState<"low" | "medium" | "high">("low");
 
-  const expiryDate = useMemo(() => futureIsoDate(daysLeft), [daysLeft]);
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setBaseIsoDate(new Date().toISOString().slice(0, 10));
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const expiryDate = useMemo(
+    () => futureIsoDate(daysLeft, baseIsoDate),
+    [daysLeft, baseIsoDate],
+  );
 
   const result = useMemo(
     () =>

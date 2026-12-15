@@ -1,6 +1,37 @@
 export type AppLocale = "en" | "bn";
+export type DisplayCurrency = "BDT" | "USD" | "INR" | "SGD" | "GBP";
 
 export const LOCALE_STORAGE_KEY = "clearcart.locale";
+export const CURRENCY_STORAGE_KEY = "clearcart.currency";
+
+const CURRENCY_RATES_FROM_BDT: Record<
+  DisplayCurrency,
+  { symbol: string; rate: number; locale: string }
+> = {
+  BDT: { symbol: "৳", rate: 1, locale: "en-BD" },
+  USD: { symbol: "$", rate: 1 / 120, locale: "en-US" },
+  INR: { symbol: "₹", rate: 0.71, locale: "en-IN" },
+  SGD: { symbol: "S$", rate: 1 / 90, locale: "en-SG" },
+  GBP: { symbol: "£", rate: 1 / 152, locale: "en-GB" },
+};
+
+export function normalizeCurrency(input?: string | null): DisplayCurrency {
+  const code = (input ?? "").trim().toUpperCase();
+  if (code === "USD" || code === "INR" || code === "SGD" || code === "GBP") return code;
+  return "BDT";
+}
+
+export function formatDisplayPrice(
+  bdtAmount: number,
+  currency: DisplayCurrency = "BDT",
+): string {
+  const cfg = CURRENCY_RATES_FROM_BDT[currency] ?? CURRENCY_RATES_FROM_BDT.BDT;
+  const converted = Math.max(0, Number(bdtAmount) || 0) * cfg.rate;
+  if (currency === "BDT" || currency === "INR") {
+    return `${cfg.symbol}${Math.round(converted).toLocaleString(cfg.locale)}`;
+  }
+  return `${cfg.symbol}${converted.toFixed(2)}`;
+}
 
 const DICTIONARY = {
   en: {

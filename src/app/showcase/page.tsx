@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { MarketplaceShell, PageIntro } from "@/components/page-shell";
 import { PricingDecaySimulator } from "@/components/pricing-simulator";
@@ -44,7 +45,9 @@ export default async function ShowcasePage() {
           </div>
         </div>
 
-        <PricingDecaySimulator />
+        <Suspense fallback={<div className="sim-card"><strong>Loading AI Simulator…</strong></div>}>
+          <PricingDecaySimulator />
+        </Suspense>
 
         <section className="showcase-pillars" aria-label="Hackathon winning architecture pillars">
           <article className="showcase-pillar-card">

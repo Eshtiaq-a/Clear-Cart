@@ -3723,3 +3723,55 @@ input:focus-visible {
   gap: 12px;
   justify-content: space-between;
 }
+
+
+/* Shopper Rescue Rank & Impact Certificate */
+.pid-cert-card {
+  background: linear-gradient(135deg, var(--mint) 0%, var(--cloud) 65%);
+  border: 1px solid color-mix(in srgb, var(--forest) 25%, var(--line));
+}
+.pid-cert-head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+}
+.pid-cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pid-xp-bar-wrap {
+  display: grid;
+  gap: 6px;
+}
+.pid-xp-bar-track {
+  background: rgba(12, 82, 70, 0.14);
+  border-radius: 999px;
+  height: 10px;
+  overflow: hidden;
+  width: 100%;
+}
+.pid-xp-bar-fill {
+  background: var(--forest);
+  border-radius: 999px;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+
+.footer-currency-label {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+.footer-currency-label select {
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 8px;
+}

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { getWishlist, setWishlist } from "@/lib/demo-commerce";
 import { useCart } from "./cart-provider";
 import { useLocale } from "./locale-provider";
-import { localizedProductName } from "@/lib/i18n";
+import { localizedProductName, type DisplayCurrency } from "@/lib/i18n";
 import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
@@ -17,7 +17,7 @@ import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
   const router = useRouter();
-  const { locale, tr } = useLocale();
+  const { locale, tr, formatPrice } = useLocale();
   const [imageFailed, setImageFailed] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isBuying, setIsBuying] = useState(false);
@@ -119,9 +119,9 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
         </div>
         <h3><Link href={`/product/${product.id}`}>{localizedProductName(product, locale)}</Link></h3>
         <div className="price-row">
-          <strong>{productRepository.formatPrice(product.currentPrice)}</strong>
+          <strong>{formatPrice(product.currentPrice)}</strong>
           {product.originalPrice > product.currentPrice ? (
-            <span className="original-price">{productRepository.formatPrice(product.originalPrice)}</span>
+            <span className="original-price">{formatPrice(product.originalPrice)}</span>
           ) : null}
         </div>
         <div className="product-foot">
@@ -442,7 +442,7 @@ export function SellerCta() {
 }
 
 export function SiteFooter() {
-  const { locale, tr, region } = useLocale();
+  const { locale, tr, region, currency, setCurrency } = useLocale();
   return (
     <footer className="site-footer container">
       <div className="footer-brand">
@@ -471,7 +471,20 @@ export function SiteFooter() {
       </div>
       <div className="footer-bottom">
         <span>© 2026 Clear Cart · {region.name} ({region.timezone})</span>
-        <span>{locale === "bn" ? "বাংলা" : "English"} · {region.currency} {region.currencySymbol}</span>
+        <label className="footer-currency-label">
+          <span>{locale === "bn" ? "বাংলা" : "English"} · Display currency</span>
+          <select
+            aria-label="Display currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+          >
+            <option value="BDT">BDT ৳</option>
+            <option value="USD">USD $</option>
+            <option value="INR">INR ₹</option>
+            <option value="SGD">SGD S$</option>
+            <option value="GBP">GBP £</option>
+          </select>
+        </label>
       </div>
     </footer>
   );
