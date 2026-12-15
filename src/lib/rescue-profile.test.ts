@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildRescueProfile, dhakaWeekStartKey, TGTG_CO2E_PER_KG } from "./rescue-profile.ts";
+import { FOOD_WASTE_CO2E_PER_KG } from "./impact.ts";
+import { buildRescueProfile, dhakaWeekStartKey } from "./rescue-profile.ts";
 
 describe("rescue profile", () => {
-  it("counts completed orders, skips pending, and omits CO2 without a known food weight", () => {
+  it("counts completed orders, skips pending, and estimates piece food at the shared weight", () => {
     const profile = buildRescueProfile([
       {
         status: "pending",
@@ -23,13 +24,14 @@ describe("rescue profile", () => {
     assert.equal(profile.completedOrders, 1);
     assert.equal(profile.itemsRescued, 4);
     assert.equal(profile.moneySavedBdt, 3 * 30 + 500);
-    assert.equal(profile.co2eKg, null);
-    assert.equal(profile.knownFoodKg, 0);
-    assert.match(profile.co2eNote, /2\.7/);
+    assert.equal(profile.estimatedFoodKg, 1.5);
+    assert.equal(profile.co2eKg, 3.8);
+    assert.match(profile.co2eNote, /2\.5/);
+    assert.doesNotMatch(profile.co2eNote, /Too Good To Go factor/);
     assert.equal(profile.badges.some((badge) => badge.id === "first-order"), true);
   });
 
-  it("uses 2.7 kg CO2e per known food kilogram and builds a real weekly streak", () => {
+  it("uses the shared 2.5 kg CO2e factor for listed kilograms and builds a real weekly streak", () => {
     const profile = buildRescueProfile([
       {
         status: "confirmed",
@@ -43,8 +45,9 @@ describe("rescue profile", () => {
       },
     ], { now: new Date("2026-12-15T06:00:00.000Z"), referralCount: 1 });
 
-    assert.equal(profile.knownFoodKg, 3);
-    assert.equal(profile.co2eKg, Math.round(3 * TGTG_CO2E_PER_KG * 10) / 10);
+    assert.equal(profile.estimatedFoodKg, 3);
+    assert.equal(profile.co2eKg, Math.round(3 * FOOD_WASTE_CO2E_PER_KG * 10) / 10);
+    assert.equal(FOOD_WASTE_CO2E_PER_KG, 2.5);
     assert.equal(profile.streakWeeks, 2);
     assert.equal(profile.streakActiveThisWeek, false);
     assert.equal(dhakaWeekStartKey(new Date("2026-12-15T06:00:00.000Z")), "2026-12-14");

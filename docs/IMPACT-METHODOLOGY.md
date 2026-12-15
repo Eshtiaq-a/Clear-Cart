@@ -2,7 +2,7 @@
 
 Clear Cart's kilogram and CO₂e figures are **estimates**. They are not a measurement of food diverted in Bangladesh, not a life-cycle assessment of this marketplace, and not a certification.
 
-The code lives in `src/lib/impact.ts`.
+The code lives in `src/lib/impact.ts`. Homepage totals, product estimates, and the account rescue profile all use `FOOD_WASTE_CO2E_PER_KG` and `wasteKgForQuantity` from that module. There is not a second factor.
 
 ## What is counted
 
