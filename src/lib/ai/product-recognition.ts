@@ -1,10 +1,9 @@
 import { marketplaceCategories } from "../../data/categories.ts";
 import {
   extractJsonObject,
-  generateGeminiText,
-  isGeminiConfigured,
   type GeminiImageInput,
 } from "./gemini.ts";
+import { generateAssistantText, isModelProviderConfigured, type ModelBackedSource } from "./provider.ts";
 import { guessCategoryFromName, matchCategory } from "./listing-assist.ts";
 
 export type ProductRecognitionInput = {
@@ -23,7 +22,7 @@ export type ProductRecognitionResult = {
   /** True when the image does not look like a product that can be listed. */
   not_a_product: boolean;
   uncertainty: "low" | "medium" | "high" | "not_a_product";
-  source: "gemini" | "rules";
+  source: ModelBackedSource | "rules";
   fallbackReason?: string;
 };
 
@@ -115,10 +114,10 @@ export async function recognizeProduct(
     );
   }
 
-  if (!isGeminiConfigured()) {
+  if (!isModelProviderConfigured()) {
     return buildRuleBasedProductRecognition(
       input,
-      "Gemini is not connected. Add GEMINI_API_KEY to enable image recognition.",
+      "No vision provider is connected. Set NVIDIA_API_KEY (preferred) or GEMINI_API_KEY on the server.",
     );
   }
 
@@ -137,15 +136,14 @@ ${JSON.stringify({ name: input.name || "", category: input.category || "" })}
 </seller_data>`;
 
   try {
-    const text = await generateGeminiText(prompt, {
+    const generated = await generateAssistantText(prompt, {
       temperature: 0.2,
-      json: true,
       image: input.image,
       maxOutputTokens: 512,
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
+      geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     });
-    if (!text) {
-      return buildRuleBasedProductRecognition(input, "Gemini returned an empty vision response.");
+    if (!generated?.text) {
+      return buildRuleBasedProductRecognition(input, "The model returned an empty vision response.");
     }
 
     const parsed = extractJsonObject<{
@@ -156,22 +154,29 @@ ${JSON.stringify({ name: input.name || "", category: input.category || "" })}
       packaging_notes?: string[];
       image_quality_warnings?: string[];
       confidence_notes?: string[];
-    }>(text);
+    }>(generated.text);
 
-    if (!parsed) {
+    const record = parsed && typeof parsed === "object" ? parsed : null;
+    const matchesSchema = Boolean(record) && (
+      typeof record?.suggested_name === "string"
+      || typeof record?.suggested_category === "string"
+      || typeof record?.not_a_product === "boolean"
+      || Array.isArray(record?.confidence_notes)
+    );
+    if (!record || !matchesSchema) {
       return buildRuleBasedProductRecognition(
         input,
-        "Gemini vision response could not be parsed as JSON.",
+        "Model vision response could not be parsed as JSON.",
       );
     }
 
-    const confidence = cleanStringList(parsed.confidence_notes, 4);
-    const warnings = cleanStringList(parsed.image_quality_warnings, 4);
+    const confidence = cleanStringList(record.confidence_notes, 4);
+    const warnings = cleanStringList(record.image_quality_warnings, 4);
     const notAProduct = recognitionLooksUncertain({
-      suggested_name: typeof parsed.suggested_name === "string" ? parsed.suggested_name : null,
+      suggested_name: typeof record.suggested_name === "string" ? record.suggested_name : null,
       confidence_notes: confidence,
       image_quality_warnings: warnings,
-      not_a_product: parsed.not_a_product === true,
+      not_a_product: record.not_a_product === true,
     });
     if (notAProduct && !confidence.some((note) => /not look like a product/i.test(note))) {
       confidence.unshift("This does not look like a product listing photo, so no category was assigned.");
@@ -184,28 +189,28 @@ ${JSON.stringify({ name: input.name || "", category: input.category || "" })}
 
     const suggestedName = notAProduct
       ? null
-      : typeof parsed.suggested_name === "string" && parsed.suggested_name.trim()
-        ? parsed.suggested_name.trim().slice(0, 120)
+      : typeof record.suggested_name === "string" && record.suggested_name.trim()
+        ? record.suggested_name.trim().slice(0, 120)
         : (input.name?.trim() || null);
 
     return {
       suggested_name: suggestedName,
       suggested_category: notAProduct
         ? ""
-        : matchCategory(parsed.suggested_category, suggestedName || input.name || "product"),
-      visible_characteristics: cleanStringList(parsed.visible_characteristics, 6),
-      packaging_notes: cleanStringList(parsed.packaging_notes, 4),
+        : matchCategory(record.suggested_category, suggestedName || input.name || "product"),
+      visible_characteristics: cleanStringList(record.visible_characteristics, 6),
+      packaging_notes: cleanStringList(record.packaging_notes, 4),
       image_quality_warnings: warnings,
       confidence_notes: confidence.slice(0, 6),
       not_a_product: notAProduct,
       uncertainty: notAProduct ? "not_a_product" : suggestedName ? "medium" : "high",
-      source: "gemini",
+      source: generated.provider,
     };
   } catch (error) {
-    console.warn("Gemini product recognition fell back to rules:", error);
+    console.warn("Product recognition fell back to rules:", error);
     return buildRuleBasedProductRecognition(
       input,
-      "Gemini vision is busy right now — used text/rules category suggestion instead.",
+      "Vision is busy right now — used text/rules category suggestion instead.",
     );
   }
 }

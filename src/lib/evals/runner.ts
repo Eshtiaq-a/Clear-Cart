@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { isGeminiConfigured } from "../ai/gemini.ts";
+import { clearProviderEnv, getAiStatus, isModelProviderConfigured, restoreProviderEnv, snapshotProviderEnv } from "../ai/provider.ts";
 import {
   assistListing,
   sanitizeListingAssistResult,
@@ -754,26 +754,21 @@ export async function runClearCartEvaluation(
     referenceDateUtc,
   };
 
-  if (config.executionMode === "gemini-live" && !isGeminiConfigured()) {
+  if (config.executionMode === "gemini-live" && !isModelProviderConfigured()) {
     throw new Error(
-      "Execution mode 'gemini-live' requested, but GEMINI_API_KEY is not configured in the environment.",
+      "Execution mode 'gemini-live' requested, but no model API key is configured (set NVIDIA_API_KEY or GEMINI_API_KEY).",
     );
   }
 
-  const savedKeys = {
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
-    GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-  };
+  const savedKeys = snapshotProviderEnv();
 
   if (config.executionMode === "rules-only") {
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.GOOGLE_API_KEY;
-    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    clearProviderEnv();
   }
 
   try {
-    const geminiActive = isGeminiConfigured();
+    const aiStatus = getAiStatus();
+    const modelActive = aiStatus.provider !== "rules";
     const semanticGrader = new HybridSemanticGrader({
       mode: config.semanticMode,
       threshold: config.semanticSimilarityThreshold,
@@ -954,11 +949,12 @@ export async function runClearCartEvaluation(
     const suites: readonly EvalSuiteKind[] = ["core", "edge_stress", "robustness"];
     const difficulties: readonly EvalDifficulty[] = ["easy", "medium", "hard", "adversarial"];
 
-    const laGemini = results.filter((r) => r.capture.moduleSources.listingAssist === "gemini").length;
+    const modelSource = (source: string) => source === "gemini" || source === "nvidia";
+    const laGemini = results.filter((r) => modelSource(r.capture.moduleSources.listingAssist)).length;
     const laRules = results.filter((r) => r.capture.moduleSources.listingAssist === "rules").length;
-    const pfGemini = results.filter((r) => r.capture.moduleSources.priceFairness === "gemini").length;
+    const pfGemini = results.filter((r) => modelSource(r.capture.moduleSources.priceFairness)).length;
     const pfRules = results.filter((r) => r.capture.moduleSources.priceFairness === "rules").length;
-    const prGemini = results.filter((r) => r.capture.moduleSources.productRecognition === "gemini").length;
+    const prGemini = results.filter((r) => modelSource(r.capture.moduleSources.productRecognition)).length;
     const prRules = results.filter((r) => r.capture.moduleSources.productRecognition === "rules").length;
 
     const laReasons = [...new Set(
@@ -973,12 +969,12 @@ export async function runClearCartEvaluation(
     )];
 
     const geminiCallsSucceeded = laGemini + pfGemini + prGemini;
-    const geminiCallsAttempted = geminiActive
+    const geminiCallsAttempted = modelActive
       ? results.length
         + results.filter((r) => r.capture.priceFairness?.label !== "blocked").length
         + results.filter((r) => Boolean(r.capture.productRecognition && r.capture.moduleSources.productRecognition !== "none")).length
       : 0;
-    const fallbackActivations = geminiActive
+    const fallbackActivations = modelActive
       ? laRules
         + results.filter(
           (r) =>
@@ -1085,11 +1081,15 @@ export async function runClearCartEvaluation(
       timestamp,
       referenceDateUtc,
       environment: {
-        modelName: geminiActive
-          ? process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite (+ local rules fallback)"
+        modelName: modelActive
+          ? `${aiStatus.textModel || "model"} (+ local rules fallback)`
           : "clearcart-local-rules-engine-v1",
-        modelSource: geminiActive ? "gemini-with-rules-fallback" : "local-rules-engine",
-        geminiConfigured: geminiActive,
+        modelSource: aiStatus.provider === "nvidia"
+          ? "nvidia-with-rules-fallback"
+          : aiStatus.provider === "gemini"
+            ? "gemini-with-rules-fallback"
+            : "local-rules-engine",
+        geminiConfigured: aiStatus.geminiConfigured,
         semanticGraderUsed: semanticGrader.getActiveDescription(),
         nodeVersion: process.version,
       },
@@ -1107,11 +1107,7 @@ export async function runClearCartEvaluation(
     return artifact;
   } finally {
     if (config.executionMode === "rules-only") {
-      if (savedKeys.GEMINI_API_KEY !== undefined) process.env.GEMINI_API_KEY = savedKeys.GEMINI_API_KEY;
-      if (savedKeys.GOOGLE_API_KEY !== undefined) process.env.GOOGLE_API_KEY = savedKeys.GOOGLE_API_KEY;
-      if (savedKeys.GOOGLE_GENERATIVE_AI_API_KEY !== undefined) {
-        process.env.GOOGLE_GENERATIVE_AI_API_KEY = savedKeys.GOOGLE_GENERATIVE_AI_API_KEY;
-      }
+      restoreProviderEnv(savedKeys);
     }
   }
 }

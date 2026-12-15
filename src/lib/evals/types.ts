@@ -238,10 +238,10 @@ export type PipelineExecutionCapture = {
   };
   memoryDeltaBytes: number;
   moduleSources: {
-    listingAssist: "gemini" | "rules" | "none";
+    listingAssist: "nvidia" | "gemini" | "rules" | "none";
     listingAssistFallbackReason: string | null;
-    priceFairness: "gemini" | "rules" | "none";
-    productRecognition: "gemini" | "rules" | "none";
+    priceFairness: "nvidia" | "gemini" | "rules" | "none";
+    productRecognition: "nvidia" | "gemini" | "rules" | "none";
     productRecognitionFallbackReason: string | null;
   };
 };
@@ -470,7 +470,7 @@ export type EvalRunArtifact = {
   referenceDateUtc: string;
   environment: {
     modelName: string;
-    modelSource: "local-rules-engine" | "gemini-with-rules-fallback";
+    modelSource: "local-rules-engine" | "gemini-with-rules-fallback" | "nvidia-with-rules-fallback";
     geminiConfigured: boolean;
     semanticGraderUsed: string;
     nodeVersion: string;

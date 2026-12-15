@@ -45,7 +45,11 @@ export function PriceFairnessPanel({
           <span>No suggested price</span>
         )}
         <small>
-          {fairness.source === "gemini" ? "Gemini narrative + pricing engine" : "Expiry pricing engine"}
+          {fairness.source === "nvidia"
+            ? "NVIDIA NIM narrative + pricing engine"
+            : fairness.source === "gemini"
+              ? "Gemini narrative + pricing engine"
+              : "Expiry pricing engine"}
           {" · "}
           seller confirmation required
         </small>

@@ -46,6 +46,23 @@ describe("validatePublishableListing", () => {
     assert.equal(confirmed.ok, true);
   });
 
+  it("rejects an implausible grocery original price on publish", () => {
+    const result = validatePublishableListing({
+      name: "Biscuits",
+      description: "Sealed biscuit packs, surplus stock, best before printed on the pack.",
+      category: "Groceries & Food",
+      original_price: 100_000,
+      discounted_price: 80_000,
+      stock: 4,
+      stock_unit: "piece",
+      expiry_date: shiftMarketDate(20),
+      date_type: "best_before",
+      image_url: image,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /implausible/i);
+  });
+
   it("rejects zero price, fractional pieces, and remote image hosts", () => {
     const zero = validatePublishableListing({
       name: "Bread loaf",
