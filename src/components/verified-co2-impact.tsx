@@ -16,14 +16,16 @@ export function EstimatedCo2Impact({
   category,
   quantity = 1,
   stockUnit,
+  productName,
   compact = false,
 }: {
   category?: string | null;
   quantity?: number;
   stockUnit?: StockUnit | null;
+  productName?: string | null;
   compact?: boolean;
 }) {
-  const impact = estimateProductImpact({ quantity, category, stockUnit });
+  const impact = estimateProductImpact({ quantity, category, stockUnit, productName });
   if (!impact.isFood || impact.wasteKg <= 0) return null;
 
   if (compact) {
@@ -45,7 +47,8 @@ export function EstimatedCo2Impact({
       </div>
       <strong>If purchased, this could avoid ~{formatCo2eKg(impact.co2eKg)}</strong>
       <p>
-        Estimated food waste diverted: <b>{formatWasteKg(impact.wasteKg)}</b>.
+        Estimated food waste diverted: <b>{formatWasteKg(impact.wasteKg)}</b>
+        {impact.parsedUnitKg ? ` (parsed ${impact.parsedUnitKg} kg package weight)` : ""}.
         {" "}This uses an illustrative factor of ~{FOOD_WASTE_CO2E_PER_KG} kg CO₂e per kg
         estimated food waste. It is a potential estimate for this listing, not a measured
         or certified result.

@@ -8,6 +8,7 @@ import {
   FOOD_WASTE_CO2E_PER_KG,
   IMPACT_ESTIMATE_CITATION,
   lineItemSavingsBdt,
+  parseFoodPackageWeightKg,
   wasteKgForQuantity,
 } from "./impact.ts";
 
@@ -75,5 +76,21 @@ describe("impact helpers", () => {
       estimateProductImpact({ quantity: 2, category: "Smartphones", stockUnit: "piece" }).co2eKg,
       0,
     );
+  });
+
+  it("parses explicit package weights from grocery titles before falling back to 0.5kg", () => {
+    assert.equal(parseFoodPackageWeightKg("Miniket Rice Bag 5kg"), 5);
+    assert.equal(parseFoodPackageWeightKg("Turmeric Spice Sachet 100g"), 0.1);
+    assert.equal(parseFoodPackageWeightKg("Greek Yogurt 2 x 250g Pack"), 0.5);
+    assert.equal(parseFoodPackageWeightKg("Artisan Brown Bread"), null);
+
+    const rice = estimateProductImpact({
+      quantity: 1,
+      category: "Groceries & Food",
+      stockUnit: "piece",
+      productName: "Miniket Rice Bag 5kg",
+    });
+    assert.equal(rice.wasteKg, 5);
+    assert.equal(rice.co2eKg, 12.5);
   });
 });

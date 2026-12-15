@@ -1,5 +1,6 @@
 "use client";
 
+import { AiProvenancePill, type AiProvenanceInfo } from "@/components/ai-provenance-pill";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
 
 const LABELS: Record<PriceFairnessResult["label"], string> = {
@@ -15,22 +16,29 @@ export function PriceFairnessPanel({
   formatCurrency,
   onUseSuggested,
 }: {
-  fairness: PriceFairnessResult;
+  fairness: PriceFairnessResult & { provenance?: AiProvenanceInfo };
   formatCurrency?: (value: number) => string;
   onUseSuggested?: (price: number) => void;
 }) {
-  const money = formatCurrency
-    ?? ((value: number) => `৳${Math.round(value).toLocaleString("en-BD")}`);
+  const money =
+    formatCurrency ?? ((value: number) => `৳${Math.round(value).toLocaleString("en-BD")}`);
+
+  const provenance: AiProvenanceInfo = fairness.provenance ?? {
+    source: fairness.source,
+    deterministicGuard: true,
+  };
 
   return (
     <div className={`price-fairness-panel tone-${fairness.label}`} aria-live="polite">
       <div className="price-fairness-head">
         <p className="eyebrow">Price fairness check</p>
-        <strong>{LABELS[fairness.label]} · {fairness.score}/100</strong>
+        <strong>
+          {LABELS[fairness.label]} · {fairness.score}/100
+        </strong>
       </div>
       <p className="price-fairness-basis">
-        Heuristic recommendation (expiry, stock, demand) — not live market comparisons.
-        Suggested prices are never applied automatically.
+        Heuristic recommendation (expiry, stock, demand) — not live market comparisons. Suggested
+        prices are never applied automatically.
       </p>
       <p>{fairness.summary}</p>
       <ul>
@@ -49,9 +57,8 @@ export function PriceFairnessPanel({
             ? "NVIDIA NIM narrative + pricing engine"
             : fairness.source === "gemini"
               ? "Gemini narrative + pricing engine"
-              : "Expiry pricing engine"}
-          {" · "}
-          seller confirmation required
+              : "Expiry pricing engine"}{" "}
+          · seller confirmation required
         </small>
       </div>
       {onUseSuggested && fairness.label !== "blocked" && fairness.suggestedPrice > 0 && (
@@ -63,6 +70,7 @@ export function PriceFairnessPanel({
           Use suggested price
         </button>
       )}
+      <AiProvenancePill provenance={provenance} />
     </div>
   );
 }

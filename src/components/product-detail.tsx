@@ -160,6 +160,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
               category={product.category}
               quantity={stockUnit === "kg" ? Math.min(quantity, maxQuantity) : quantity}
               stockUnit={stockUnit}
+              productName={product.name}
             />
             {fairness ? (
               <PriceFairnessPanel fairness={fairness} formatCurrency={productRepository.formatPrice} />

@@ -4,6 +4,7 @@ export type ImpactOrderItem = {
   originalPrice?: number | null;
   category?: string | null;
   stockUnit?: "piece" | "kg" | null;
+  productName?: string | null;
 };
 
 export type ImpactSummary = {
@@ -54,8 +55,48 @@ export function isFoodWasteCategory(category?: string | null): boolean {
 }
 
 /**
+ * Extracts explicit net package weight/volume from a food product title when sold by piece
+ * (e.g. "5kg Miniket Rice" -> 5, "250g Spice Sachet" -> 0.25, "2 x 500ml Milk" -> 1.0).
+ * Returns null when no explicit mass/volume cue is present so callers fall back to ESTIMATED_FOOD_PIECE_KG.
+ */
+export function parseFoodPackageWeightKg(productName?: string | null): number | null {
+  if (!productName) return null;
+  const text = productName.toLowerCase();
+
+  const multiMatch = text.match(
+    /\b(\d{1,2})\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|kilogram|kilograms|g|gm|gms|gram|grams|l|lt|ltr|liter|litre|ml)\b/i,
+  );
+  if (multiMatch) {
+    const count = Number(multiMatch[1]);
+    const amount = Number(multiMatch[2]);
+    const unit = multiMatch[3]!.toLowerCase();
+    const factor = unit.startsWith("k") || (unit.startsWith("l") && unit !== "ml") ? 1 : 0.001;
+    const kg = count * amount * factor;
+    if (Number.isFinite(kg) && kg >= 0.01 && kg <= 50) {
+      return Math.round(kg * 1000) / 1000;
+    }
+  }
+
+  const singleMatch = text.match(
+    /(?:^|[\s(/-])(\d+(?:\.\d+)?)\s*(kg|kilogram|kilograms|g|gm|gms|gram|grams|l|lt|ltr|liter|litre|ml)\b/i,
+  );
+  if (singleMatch) {
+    const amount = Number(singleMatch[1]);
+    const unit = singleMatch[2]!.toLowerCase();
+    const factor = unit.startsWith("k") || (unit.startsWith("l") && unit !== "ml") ? 1 : 0.001;
+    const kg = amount * factor;
+    if (Number.isFinite(kg) && kg >= 0.01 && kg <= 50) {
+      return Math.round(kg * 1000) / 1000;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Estimated mass for food lines only.
  * - stockUnit "kg": quantity is treated as kilograms.
+ * - piece with explicit package weight in title (e.g., "250g", "5kg"): quantity × parsed kg.
  * - otherwise: quantity × ESTIMATED_FOOD_PIECE_KG.
  * Non-food categories return 0 (no invented electronics/fashion waste mass).
  */
@@ -63,12 +104,14 @@ export function wasteKgForQuantity(
   quantity: number,
   category?: string | null,
   stockUnit?: "piece" | "kg" | null,
+  productName?: string | null,
 ): number {
   if (!isFoodWasteCategory(category)) return 0;
   const qty = Math.max(0, Number(quantity) || 0);
   if (qty <= 0) return 0;
   if (stockUnit === "kg") return qty;
-  return qty * ESTIMATED_FOOD_PIECE_KG;
+  const parsedKg = parseFoodPackageWeightKg(productName);
+  return qty * (parsedKg ?? ESTIMATED_FOOD_PIECE_KG);
 }
 
 /** @deprecated Non-food category weights were removed as undocumented inventions. */
@@ -86,14 +129,17 @@ export function estimateProductImpact(input: {
   quantity?: number;
   category?: string | null;
   stockUnit?: "piece" | "kg" | null;
-}): { wasteKg: number; co2eKg: number; isFood: boolean } {
+  productName?: string | null;
+}): { wasteKg: number; co2eKg: number; isFood: boolean; parsedUnitKg: number | null } {
   const quantity = Math.max(0, Number(input.quantity) || 0);
   const isFood = isFoodWasteCategory(input.category);
-  const wasteKg = wasteKgForQuantity(quantity, input.category, input.stockUnit);
+  const parsedUnitKg = input.stockUnit === "kg" ? null : parseFoodPackageWeightKg(input.productName);
+  const wasteKg = wasteKgForQuantity(quantity, input.category, input.stockUnit, input.productName);
   return {
-    wasteKg: Math.round(wasteKg * 10) / 10,
+    wasteKg: Math.round(wasteKg * 100) / 100,
     co2eKg: isFood ? co2eFromFoodWasteKg(wasteKg) : 0,
     isFood,
+    parsedUnitKg,
   };
 }
 
@@ -154,7 +200,7 @@ export function computeOrderImpact(
       price: paid,
       originalPrice: item.originalPrice,
     });
-    foodWasteKg += wasteKgForQuantity(quantity, item.category, item.stockUnit);
+    foodWasteKg += wasteKgForQuantity(quantity, item.category, item.stockUnit, item.productName);
   }
 
   return {

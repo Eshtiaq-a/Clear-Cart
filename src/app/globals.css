@@ -3353,3 +3353,61 @@ input:focus-visible {
   font-size: 0.84rem;
   margin: 0;
 }
+
+
+/* CloudCamp AI Provenance & Safety Inspector */
+.ai-provenance-wrap {
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.ai-provenance-trigger {
+  align-items: center;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--foreground);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.73rem;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 4px 10px;
+  width: fit-content;
+}
+.ai-provenance-trigger:hover {
+  border-color: var(--forest);
+}
+.ai-provenance-dot {
+  background: var(--forest);
+  border-radius: 50%;
+  display: inline-block;
+  height: 7px;
+  width: 7px;
+}
+.ai-provenance-drawer {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  font-size: 0.74rem;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+}
+.ai-provenance-drawer div {
+  display: grid;
+  gap: 1px;
+}
+.ai-provenance-drawer dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.ai-provenance-drawer dd {
+  color: var(--foreground);
+  margin: 0;
+}
