@@ -3,6 +3,7 @@ import {
   type ExpiryDateType,
 } from "./expiry-transparency.ts";
 import { marketplaceCategories } from "../data/categories.ts";
+import { isImplausibleOriginalPrice, originalPriceCap } from "./price-caps.ts";
 import { isAllowedProductImageUrl } from "./product-image.ts";
 import { isValidStockQuantity, normalizeStockUnit, type StockUnit } from "./stock-unit.ts";
 
@@ -116,6 +117,15 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
       severity: "required",
       ok: original > 0,
       detail: original > 0 ? `Original price ৳${Math.round(original)}.` : "Enter a valid original price greater than 0.",
+    },
+    {
+      id: "plausible_price",
+      label: "Plausible original price",
+      severity: "required",
+      ok: !(original > 0) || !isImplausibleOriginalPrice(category, original),
+      detail: isImplausibleOriginalPrice(category, original)
+        ? `Original price ৳${Math.round(original)} looks implausible for this category (typical single items are at or below ৳${originalPriceCap(category)}). Correct it before publishing.`
+        : "Original price is within a typical range for this category.",
     },
     {
       id: "discounted_price",

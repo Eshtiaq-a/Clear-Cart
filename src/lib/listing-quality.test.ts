@@ -34,6 +34,27 @@ describe("listing quality checklist", () => {
     assert.match(report.summary, /Ready to publish/);
   });
 
+  it("blocks an implausible grocery original price", () => {
+    const report = assessListingQuality({
+      name: "Biscuits",
+      description: "Sealed biscuit packs, surplus stock, best before printed on the pack.",
+      category: "Groceries & Food",
+      original_price: 100_000,
+      discounted_price: 80_000,
+      stock: 4,
+      stock_unit: "piece",
+      expiry_date: "2099-01-01",
+      date_type: "best_before",
+      image_url: "https://example.com/biscuits.jpg",
+    });
+    assert.equal(report.readyToPublish, false);
+    const price = report.items.find((item) => item.id === "plausible_price");
+    assert.equal(price?.ok, false);
+    assert.equal(price?.severity, "required");
+    assert.match(report.summary, /required checks passed/);
+    assert.doesNotMatch(report.summary, /Ready to publish/);
+  });
+
   it("flags invalid selling price above original", () => {
     const report = assessListingQuality({
       name: "Bread",
