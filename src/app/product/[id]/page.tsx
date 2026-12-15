@@ -1,80 +1,50 @@
-"use client";
-
-import { use, useEffect, useState } from "react";
+import { notFound } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
 import { ProductDetail } from "@/components/product-detail";
-import type { Product } from "@/data/products";
+import { buildRuleBasedPriceFairness } from "@/lib/ai/price-fairness";
+import {
+  getCachedProductById,
+  getCachedSimilarProducts,
+} from "@/lib/cached-marketplace";
 
-export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const [product, setProduct] = useState<Product | null>(null);
-  const [related, setRelated] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+export const instant = false;
 
-  useEffect(() => {
-    let active = true;
+export default async function ProductPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
 
-    async function loadProduct() {
-      setProduct(null);
-      setRelated([]);
-      setError("");
-      setIsLoading(true);
+  const [{ product }, related] = await Promise.all([
+    getCachedProductById(id),
+    getCachedSimilarProducts(id),
+  ]);
 
-      try {
-        const response = await fetch(`/api/products/${id}`);
-        if (response.status === 404) {
-          if (active) setError("Product not found");
-          return;
-        }
-        if (!response.ok) {
-          throw new Error("Unable to load product");
-        }
+  if (!product) {
+    notFound();
+  }
 
-        const data = await response.json() as Product;
-        if (!active) return;
-        setProduct(data);
-
-        try {
-          const similarResponse = await fetch(`/api/products/${id}/similar`);
-          if (similarResponse.ok) {
-            const similarProducts = await similarResponse.json() as Product[];
-            if (active) {
-              setRelated(similarProducts);
-            }
-          }
-        } catch (caughtError) {
-          console.error("Related products fetch error:", caughtError);
-        }
-      } catch (caughtError) {
-        console.error("Product detail fetch error:", caughtError);
-        if (active) {
-          setError(
-            caughtError instanceof Error
-              ? caughtError.message
-              : "Unable to load product",
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    }
-
-    loadProduct();
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  const initialFairness = buildRuleBasedPriceFairness({
+    name: product.name,
+    category: product.category,
+    original_price: product.originalPrice,
+    discounted_price: product.currentPrice,
+    expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+    date_type: product.date_type ?? null,
+    demand_level: product.demand_level ?? "medium",
+    stock: product.remainingStock,
+    price_floor: product.price_floor ?? 0,
+  });
 
   return (
     <MarketplaceShell>
-      {isLoading ? (
-        <section className="container page-section"><div className="empty-state"><strong>Loading product...</strong></div></section>
-      ) : error ? (
-        <section className="container page-section"><div className="empty-state" role="alert"><strong>Product unavailable</strong><span>{error}</span></div></section>
-      ) : product ? (
-        <ProductDetail key={id} product={product} related={related} />
-      ) : null}
+      <ProductDetail
+        key={id}
+        product={product}
+        related={related}
+        initialFairness={initialFairness}
+      />
     </MarketplaceShell>
   );
 }

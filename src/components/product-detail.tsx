@@ -25,7 +25,15 @@ import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
-export function ProductDetail({ product, related = [] }: { product: Product; related?: readonly Product[] }) {
+export function ProductDetail({
+  product,
+  related = [],
+  initialFairness = null,
+}: {
+  product: Product;
+  related?: readonly Product[];
+  initialFairness?: PriceFairnessResult | null;
+}) {
   const router = useRouter();
   const { addItem, cartError } = useCart();
   const [quantity, setQuantity] = useState(1);
@@ -33,7 +41,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
   const [added, setAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isBuying, setIsBuying] = useState(false);
-  const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
+  const [fairness, setFairness] = useState<PriceFairnessResult | null>(initialFairness);
 
   useEffect(() => {
     recordRecentlyViewed(product.id);

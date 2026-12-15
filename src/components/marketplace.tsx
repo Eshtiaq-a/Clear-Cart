@@ -241,7 +241,7 @@ export function SiteHeader() {
       window.removeEventListener("focus", refreshOnFocus);
       document.removeEventListener("visibilitychange", refreshOnFocus);
     };
-  }, [pathname]);
+  }, []);
 
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();

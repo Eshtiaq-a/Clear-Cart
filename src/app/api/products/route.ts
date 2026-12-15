@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicCatalog } from "@/lib/public-catalog";
+import { getCachedPublicCatalog } from "@/lib/cached-marketplace";
 
 export async function GET(request: NextRequest) {
   const category = request.nextUrl.searchParams.get("category")?.trim();
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     : 100;
 
   try {
-    const { products, source } = await getPublicCatalog({
+    const { products, source } = await getCachedPublicCatalog({
       category,
       limit: offset + limit + 1,
     });
@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
     const hasMore = products.length > offset + limit;
     return NextResponse.json(page, {
       headers: {
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
         "x-lastcall-catalog": source,
         "x-catalog-offset": String(offset),
         "x-catalog-limit": String(limit),
