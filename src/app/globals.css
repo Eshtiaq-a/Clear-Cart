@@ -3775,3 +3775,11 @@ input:focus-visible {
   font-weight: 700;
   padding: 4px 8px;
 }
+
+/* Zero-Waste Chef & Leaderboard */
+.chef-card { background: var(--mint); border: 1px solid var(--line); border-radius: var(--radius-md); display: grid; gap: 8px; grid-column: 1 / -1; padding: 14px; }
+.chef-grid { display: grid; gap: 8px; }
+.chef-recipe { background: var(--cloud); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.chef-recipe summary { cursor: pointer; }
+.leaderboard-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.leaderboard-list li { background: var(--sand); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 8px 12px; }

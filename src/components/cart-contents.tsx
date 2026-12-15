@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "./cart-provider";
+import { ZeroWasteChef } from "./zero-waste-chef";
 import { productRepository } from "@/lib/products";
 import {
   calculateCartTotals,
@@ -115,6 +116,7 @@ export function CartContents() {
             </div>
           ))}
         </div>
+        <ZeroWasteChef />
         <aside className="order-summary" aria-label="Order summary">
           <h2>Order summary</h2>
           <div className="fulfillment-toggle" role="group" aria-label="Fulfillment mode preview">

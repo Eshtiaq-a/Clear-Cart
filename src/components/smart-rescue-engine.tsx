@@ -140,6 +140,37 @@ export function SmartRescueEngine({
     setSelectedId((current) => (current === productId ? null : current));
   }
 
+  async function pledgeToNgo(item: RescueRecommendation) {
+    const raw = window.prompt(
+      `Donate how many units of “${item.productName}” to a verified community kitchen? (${item.stockLabel} available)`,
+      "1",
+    );
+    if (!raw) return;
+    const quantity = Number(raw);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setActionMessage("Enter a valid donation quantity.");
+      return;
+    }
+    setApplyingId(item.productId);
+    setActionMessage("");
+    try {
+      const response = await fetch("/api/seller/ngo-pledge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: item.productId, quantity }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || "Unable to record pledge");
+      setActionMessage(`Donation pledged. Receipt ${body?.receipt_code}. Stock updated.`);
+      await loadRescue();
+      onPriceApplied?.();
+    } catch (caughtError) {
+      setActionMessage(caughtError instanceof Error ? caughtError.message : "Unable to record pledge");
+    } finally {
+      setApplyingId(null);
+    }
+  }
+
   async function applyRecommendation(item: RescueRecommendation) {
     const validation = validateRescueDiscountApply({
       originalPrice: item.originalPrice,
@@ -410,6 +441,16 @@ export function SmartRescueEngine({
                   <a className="button button-secondary" href={`/product/${selected.productId}`}>
                     View product details
                   </a>
+                  {(selected.riskLevel === "critical" || selected.riskLevel === "high") && (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={applyingId === selected.productId}
+                      onClick={() => void pledgeToNgo(selected)}
+                    >
+                      Donate to NGO kitchen
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button-secondary"

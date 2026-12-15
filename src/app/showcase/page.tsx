@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { MarketplaceShell, PageIntro } from "@/components/page-shell";
+import { CommunityLeaderboard } from "@/components/community-leaderboard";
 import { PricingDecaySimulator } from "@/components/pricing-simulator";
 import { getCachedPlatformImpact, getCachedPublicCatalog } from "@/lib/cached-marketplace";
 import { formatCo2eKg, formatImpactMoney, formatWasteKg } from "@/lib/impact";
@@ -48,6 +49,23 @@ export default async function ShowcasePage() {
         <Suspense fallback={<div className="sim-card"><strong>Loading AI Simulator…</strong></div>}>
           <PricingDecaySimulator />
         </Suspense>
+
+        <CommunityLeaderboard />
+
+        <section className="sim-card" aria-label="Judging criteria coverage">
+          <p className="eyebrow">Rubric Coverage</p>
+          <h2>How Clear Cart maps to the judging criteria</h2>
+          <table className="bulk-preview-table">
+            <thead><tr><th>Criterion</th><th>Evidence in product</th></tr></thead>
+            <tbody>
+              <tr><td>Innovation</td><td>Expiry-decay pricing, Rescue AI basket copilot, 1-Snap vision autofill, Zero-Waste Chef</td></tr>
+              <tr><td>Technical execution</td><td>Next.js 16 cache tags, SQL RPC + RLS, 3-tier AI fallback, 190+ tests, CI evals</td></tr>
+              <tr><td>Impact</td><td>Verified-order CO₂e estimates, NGO donation routing, community leaderboard</td></tr>
+              <tr><td>Business viability</td><td>Store pickup unit economics, B2B CSV import, seller restock and orders</td></tr>
+              <tr><td>Responsible AI</td><td>Deterministic safety gates, provenance inspector, privacy-masked leaderboard</td></tr>
+            </tbody>
+          </table>
+        </section>
 
         <section className="showcase-pillars" aria-label="Hackathon winning architecture pillars">
           <article className="showcase-pillar-card">

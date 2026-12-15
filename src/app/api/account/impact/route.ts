@@ -4,6 +4,7 @@ import {
   buildPersonalImpactReport,
   normalizePersonalImpactRange,
 } from "@/lib/personal-impact";
+import { computeRescueRank } from "@/lib/rescue-rank";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -23,7 +24,30 @@ export async function GET(request: NextRequest) {
     }
 
     const report = buildPersonalImpactReport(orders as Parameters<typeof buildPersonalImpactReport>[0], rangeDays);
-    return NextResponse.json(report);
+    const computedRank = computeRescueRank({
+      unitsRescued: report.totals.unitsRescued,
+      co2eKg: report.totals.co2eKg,
+      completedOrders: report.totals.completedOrders,
+    });
+
+    // Also read persisted SQL gamification columns when Migration 017 is applied.
+    const profileRank = await supabase
+      .from("profiles")
+      .select("rescue_xp, rescue_tier")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const sqlBacked = !profileRank.error && typeof profileRank.data?.rescue_xp === "number";
+
+    return NextResponse.json({
+      ...report,
+      gamification: {
+        ...computedRank,
+        sqlPersisted: sqlBacked,
+        persistedXp: sqlBacked ? profileRank.data?.rescue_xp : null,
+        persistedTier: sqlBacked ? profileRank.data?.rescue_tier : null,
+      },
+    });
   } catch (error) {
     console.error("Personal impact API error:", error);
     return NextResponse.json({ error: "Unable to load personal impact" }, { status: 500 });
