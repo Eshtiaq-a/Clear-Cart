@@ -18,7 +18,7 @@ import { ProductGallery } from "./product-gallery";
 import { ProductBreadcrumbs } from "./product-breadcrumbs";
 import { ProductSpecifications } from "./product-specifications";
 import { RecentlyViewed } from "./recently-viewed";
-import { VerifiedCo2Impact } from "./verified-co2-impact";
+import { EstimatedCo2Impact } from "./verified-co2-impact";
 import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
@@ -121,6 +121,9 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
     const result = await addItem(product, quantity);
     if (result.ok) {
       setAdded(true);
+    } else if (!result.ok && result.unauthorized) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      router.push(`/login?next=${next}`);
     }
     window.setTimeout(() => setIsAdding(false), 350);
   }
@@ -151,7 +154,7 @@ export function ProductDetail({ product, related = [] }: { product: Product; rel
         <div className="detail-media">
           <ProductGallery product={product} />
           <div className="detail-media-insights">
-            <VerifiedCo2Impact
+            <EstimatedCo2Impact
               category={product.category}
               quantity={stockUnit === "kg" ? Math.min(quantity, maxQuantity) : quantity}
               stockUnit={stockUnit}
