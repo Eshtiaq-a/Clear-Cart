@@ -24,7 +24,44 @@ export type ProductRecognitionResult = {
   uncertainty: "low" | "medium" | "high" | "not_a_product";
   source: ModelBackedSource | "rules";
   fallbackReason?: string;
+  suggested_unit?: "piece" | "kg";
+  detected_mrp_bdt?: number | null;
+  detected_batch_code?: string | null;
+  suggested_storage?: string | null;
 };
+
+export function inferPackagingAutofillHints(text: string, category: string): {
+  suggested_unit: "piece" | "kg";
+  detected_mrp_bdt: number | null;
+  detected_batch_code: string | null;
+  suggested_storage: string | null;
+} {
+  const lower = text.toLowerCase();
+  const looseProduceOrBulk =
+    /\b(\d+(?:\.\d+)?\s*kg|per\s*kg|loose|fresh\s+fish|hilsa|rice\s+bulk|potato|onion|tomato)\b/i.test(
+      lower,
+    ) && !/\b(pack|box|bottle|jar|can|cup|sachet)\b/i.test(lower);
+
+  const mrpMatch = text.match(/(?:mrp|price|৳|bdt|tk\.?)\s*[:=-]?\s*(\d{2,6})/i);
+  const mrp = mrpMatch?.[1] ? Number(mrpMatch[1]) : null;
+
+  const batchMatch = text.match(/(?:batch|lot|b\.?no\.?)\s*[:#=-]?\s*([A-Z0-9-]{3,18})/i);
+  const batch = batchMatch?.[1] ? batchMatch[1].toUpperCase() : null;
+
+  let storage: string | null = null;
+  if (/\b(yogurt|milk|cheese|butter|fish|meat|chicken|chilled|dairy|strawberry|strawberries)\b/i.test(lower)) {
+    storage = "Keep refrigerated below 5°C";
+  } else if (category === "Groceries & Food") {
+    storage = "Store sealed in a cool, dry place away from direct sunlight";
+  }
+
+  return {
+    suggested_unit: looseProduceOrBulk ? "kg" : "piece",
+    detected_mrp_bdt: mrp && Number.isFinite(mrp) && mrp > 0 ? mrp : null,
+    detected_batch_code: batch,
+    suggested_storage: storage,
+  };
+}
 
 const categoryNames = marketplaceCategories
   .filter((category) => category.slug !== "all")
@@ -44,6 +81,7 @@ export function buildRuleBasedProductRecognition(
     warnings.push("Add a product name so category suggestions can use text cues.");
   }
 
+  const hints = inferPackagingAutofillHints(name, suggested_category);
   return {
     suggested_name: name || null,
     suggested_category,
@@ -62,6 +100,7 @@ export function buildRuleBasedProductRecognition(
     uncertainty: input.image ? "high" : "medium",
     source: "rules",
     fallbackReason,
+    ...hints,
   };
 }
 
@@ -193,11 +232,19 @@ ${JSON.stringify({ name: input.name || "", category: input.category || "" })}
         ? record.suggested_name.trim().slice(0, 120)
         : (input.name?.trim() || null);
 
+    const resolvedCat = notAProduct
+      ? ""
+      : matchCategory(record.suggested_category, suggestedName || input.name || "product");
+    const packagingJoined = [
+      suggestedName || "",
+      ...(Array.isArray(record.packaging_notes) ? record.packaging_notes.map(String) : []),
+      ...(Array.isArray(record.visible_characteristics) ? record.visible_characteristics.map(String) : []),
+    ].join(" ");
+    const hints = inferPackagingAutofillHints(packagingJoined, resolvedCat);
+
     return {
       suggested_name: suggestedName,
-      suggested_category: notAProduct
-        ? ""
-        : matchCategory(record.suggested_category, suggestedName || input.name || "product"),
+      suggested_category: resolvedCat,
       visible_characteristics: cleanStringList(record.visible_characteristics, 6),
       packaging_notes: cleanStringList(record.packaging_notes, 4),
       image_quality_warnings: warnings,
@@ -205,6 +252,7 @@ ${JSON.stringify({ name: input.name || "", category: input.category || "" })}
       not_a_product: notAProduct,
       uncertainty: notAProduct ? "not_a_product" : suggestedName ? "medium" : "high",
       source: generated.provider,
+      ...(notAProduct ? {} : hints),
     };
   } catch (error) {
     console.warn("Product recognition fell back to rules:", error);

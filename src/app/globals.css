@@ -3168,3 +3168,116 @@ input:focus-visible {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+
+/* Seller Workspace Tabs & Seller Orders Fulfillment */
+.seller-tabs {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 24px;
+  padding-bottom: 12px;
+}
+.seller-tab {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 16px;
+  transition: all 0.15s ease;
+}
+.seller-tab:hover {
+  border-color: var(--forest);
+  color: var(--forest);
+}
+.seller-tab.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #fff;
+}
+.seller-orders-section {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.seller-orders-list {
+  display: grid;
+  gap: 12px;
+}
+.seller-order-card {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+.seller-order-top {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.seller-order-top > div {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seller-order-pill {
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  text-transform: capitalize;
+}
+.seller-order-pill.status-confirmed,
+.seller-order-pill.status-delivered {
+  background: var(--mint);
+  color: var(--forest);
+}
+.seller-pickup-code {
+  background: var(--lime);
+  border-radius: 6px;
+  color: var(--foreground);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+.seller-order-customer {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+.seller-order-lines {
+  background: var(--sand);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+}
+.seller-order-lines li {
+  display: flex;
+  font-size: 0.85rem;
+  justify-content: space-between;
+}
+.seller-order-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.seller-order-btns {
+  display: flex;
+  gap: 8px;
+}

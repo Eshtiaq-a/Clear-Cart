@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PriceFairnessPanel } from "@/components/price-fairness-panel";
 import { SellerAnalyticsPanel } from "@/components/seller-analytics";
+import { SellerOrdersPanel } from "@/components/seller-orders-panel";
 import { ProductAnalyticsModal } from "@/components/product-analytics-modal";
 import { SmartRescueEngine } from "@/components/smart-rescue-engine";
 import { marketplaceCategories } from "@/data/categories";
@@ -67,6 +68,9 @@ export function SellerWorkspace({
 }) {
   const router = useRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const expiryInputRef = useRef<HTMLInputElement>(null);
+  const [activeTab, setActiveTab] = useState<"create" | "inventory" | "orders" | "rescue" | "analytics">("create");
+  const [isOneSnapping, setIsOneSnapping] = useState(false);
   const [products, setProducts] = useState<SellerProduct[]>(initialProducts);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -333,17 +337,101 @@ export function SellerWorkspace({
         category: result.not_a_product
           ? current.category
           : (result.suggested_category || current.category),
+        stock_unit: !result.not_a_product && result.suggested_unit ? result.suggested_unit : current.stock_unit,
+        original_price: !result.not_a_product && !current.original_price && result.detected_mrp_bdt
+          ? String(result.detected_mrp_bdt)
+          : current.original_price,
+        batch_code: !result.not_a_product && !current.batch_code && result.detected_batch_code
+          ? result.detected_batch_code
+          : current.batch_code,
+        storage_instructions: !result.not_a_product && !current.storage_instructions && result.suggested_storage
+          ? result.suggested_storage
+          : current.storage_instructions,
       }));
       setSuccess(
         result.source === "rules"
           ? (result.fallbackReason || "Category suggested from text rules.")
           : `Image/category suggestions from ${modelSourceLabel(result.source, true)} — review before publishing.`,
       );
+      return result;
     } catch (caughtError) {
       console.error("Product recognition error:", caughtError);
       setError(caughtError instanceof Error ? caughtError.message : "Unable to analyze product image");
+      return null;
     } finally {
       setIsRecognizing(false);
+    }
+  }
+
+  async function oneSnapAutofill() {
+    setError("");
+    setSuccess("");
+    if (!imageFile && !form.name.trim()) {
+      setError("Select a package photo (or enter a product title) first to run 1-Snap AI Autofill.");
+      return;
+    }
+    setIsOneSnapping(true);
+    try {
+      const rec = await analyzeProductImage();
+      const effectiveName = (form.name.trim() || rec?.suggested_name || "").trim();
+      const effectiveCategory = (rec?.suggested_category || form.category.trim() || "").trim();
+      const effectiveUnit = rec?.suggested_unit ?? form.stock_unit;
+      const effectiveMrp = Number(form.original_price) || rec?.detected_mrp_bdt || 0;
+      const effectiveStock = Number(form.stock) || (effectiveUnit === "kg" ? 3 : 10);
+
+      if (effectiveName && !rec?.not_a_product) {
+        const assistRes = await fetch("/api/ai/listing-assist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: effectiveName,
+            category: effectiveCategory,
+            original_price: effectiveMrp || undefined,
+            stock: effectiveStock,
+            stock_unit: effectiveUnit,
+            expiry_date: form.expiry_date || undefined,
+            demand_level: form.demand_level,
+          }),
+        });
+        const assistBody = (await assistRes.json().catch(() => null)) as ListingAssistResult | null;
+        if (assistRes.ok && assistBody) {
+          setListingAssist(assistBody);
+          const finalCategory = assistBody.suggested_category || effectiveCategory;
+          const suggested = effectiveMrp > 0
+            ? computeSuggestedPrice({
+                name: effectiveName,
+                category: finalCategory,
+                original_price: effectiveMrp,
+                expiry_date: form.expiry_date || null,
+                date_type: form.date_type,
+                demand_level: assistBody.demand_level,
+                stock: effectiveStock,
+              })
+            : null;
+
+          setForm((current) => ({
+            ...current,
+            name: current.name.trim() || effectiveName,
+            category: current.category.trim() || finalCategory,
+            description: assistBody.description || current.description,
+            demand_level: assistBody.demand_level || current.demand_level,
+            stock: current.stock || String(effectiveStock),
+            stock_unit: effectiveUnit,
+            original_price: current.original_price || (effectiveMrp > 0 ? String(effectiveMrp) : ""),
+            discounted_price:
+              current.discounted_price ||
+              (suggested && !suggested.blocked && suggested.suggestedPrice > 0
+                ? String(suggested.suggestedPrice)
+                : ""),
+          }));
+        }
+      }
+      setSuccess(
+        "1-Snap AI Autofill complete! Verify the printed expiry date on the package label before publishing.",
+      );
+      expiryInputRef.current?.focus();
+    } finally {
+      setIsOneSnapping(false);
     }
   }
 
@@ -685,16 +773,45 @@ export function SellerWorkspace({
             </div>
           </div>
 
-          <SmartRescueEngine
-            onPriceApplied={() => {
-              void loadProducts();
-              router.refresh();
-            }}
-          />
+          <nav className="seller-tabs" role="tablist" aria-label="Seller workspace sections">
+            {(
+              [
+                ["create", "✦ Quick List & 1-Snap AI"],
+                ["inventory", `📦 Inventory (${totalProducts})`],
+                ["orders", "🧾 Incoming Orders"],
+                ["rescue", `🚨 Smart Rescue (${inventoryRisk.atRiskCount})`],
+                ["analytics", "📈 Analytics"],
+              ] as const
+            ).map(([tabKey, label]) => (
+              <button
+                key={tabKey}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tabKey}
+                className={activeTab === tabKey ? "seller-tab active" : "seller-tab"}
+                onClick={() => setActiveTab(tabKey)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
 
-          <SellerAnalyticsPanel />
+          {activeTab === "rescue" && (
+            <SmartRescueEngine
+              onPriceApplied={() => {
+                void loadProducts();
+                router.refresh();
+              }}
+            />
+          )}
 
-          <h2 className="seller-form-heading" id="ai-listing-workflow">Create a listing</h2>
+          {activeTab === "orders" && <SellerOrdersPanel />}
+
+          {activeTab === "analytics" && <SellerAnalyticsPanel />}
+
+          {activeTab === "create" && (
+            <>
+              <h2 className="seller-form-heading" id="ai-listing-workflow">Create a listing</h2>
           <aside className="seller-guide" aria-label="Listing guide">
             <strong>Suggested steps</strong>
             <p>
@@ -724,6 +841,14 @@ export function SellerWorkspace({
             <label>Name<input value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Product name" /></label>
             <div className="seller-ai-actions">
               <button
+                className="button button-primary"
+                type="button"
+                onClick={() => void oneSnapAutofill()}
+                disabled={isOneSnapping || isAssisting || isRecognizing || isSubmitting}
+              >
+                {isOneSnapping ? "Running 1-Snap AI Autofill…" : "⚡ 1-Snap AI Autofill (Photo → Full Draft)"}
+              </button>
+              <button
                 className="button button-secondary"
                 type="button"
                 onClick={generateListingWithAi}
@@ -740,7 +865,7 @@ export function SellerWorkspace({
                 {isRecognizing ? "Analyzing image…" : "Analyze image / suggest category"}
               </button>
               <small className="field-hint">
-                Description generation and pricing already exist — these buttons reuse them. Image analysis never invents expiry dates.
+                1-Snap AI extracts category, unit, storage, visible MRP/batch cues, description, and pricing curve in one click. Image analysis never invents expiry dates.
               </small>
             </div>
             <label>Description<textarea value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Short product description" /></label>
@@ -861,7 +986,7 @@ export function SellerWorkspace({
               </label>
               <label>
                 Expiry / best-before date
-                <input type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} />
+                <input ref={expiryInputRef} type="date" value={form.expiry_date} onChange={(event) => updateField("expiry_date", event.target.value)} />
                 <span className="field-hint">Enter the labelled package date. AI never invents this field.</span>
               </label>
             </div>
@@ -1039,7 +1164,10 @@ export function SellerWorkspace({
               Manual listing still works — fill fields yourself or mix AI drafts. Publication always requires your confirmation.
             </small>
           </form>
+            </>
+          )}
 
+          {(activeTab === "inventory" || activeTab === "create") && (
           <div className="seller-products">
             <h2>Your products</h2>
             {products.length === 0 ? (
@@ -1188,6 +1316,7 @@ export function SellerWorkspace({
               })
             )}
           </div>
+          )}
 
           {analyticsProduct && (
             <ProductAnalyticsModal
