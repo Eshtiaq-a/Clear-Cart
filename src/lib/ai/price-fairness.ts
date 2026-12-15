@@ -220,7 +220,8 @@ export function applyFairnessNarrative(
 ): PriceFairnessResult {
   if (!narrative?.summary || rules.label === "blocked") return rules;
   const modelLabel = normalizeFairnessLabel(narrative.label);
-  if (modelLabel && modelLabel !== rules.label) return rules;
+  // A missing or different label means the model did not stay inside the rule verdict.
+  if (!modelLabel || modelLabel !== rules.label) return rules;
   const summary = normalizeProse(narrative.summary);
   if (!summary || summary.length > 400) return rules;
   const reasons = Array.isArray(narrative.reasons)

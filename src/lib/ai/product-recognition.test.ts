@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildRuleBasedProductRecognition,
+  recognitionLooksUncertain,
   sanitizeRecognitionNotes,
   suggestCategoryOnly,
 } from "./product-recognition.ts";
@@ -31,5 +32,20 @@ describe("product recognition rules fallback", () => {
       "Best before next week",
     ], 6);
     assert.deepEqual(cleaned, ["Blue carton visible"]);
+  });
+
+  it("treats unrelated images as not a product", () => {
+    assert.equal(recognitionLooksUncertain({
+      not_a_product: true,
+      suggested_name: "Home decor",
+    }), true);
+    assert.equal(recognitionLooksUncertain({
+      suggested_name: null,
+      confidence_notes: ["This does not look like a product"],
+    }), true);
+    assert.equal(recognitionLooksUncertain({
+      suggested_name: "Mango juice carton",
+      confidence_notes: ["Label is partly readable"],
+    }), false);
   });
 });

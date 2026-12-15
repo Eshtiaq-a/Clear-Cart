@@ -15,7 +15,6 @@ const GLUED_PAIRS: ReadonlyArray<readonly [string, string]> = [
 export function normalizeProse(text: string): string {
   let value = text.replace(/\s+/g, " ").trim();
   value = value.replace(/([.!?])([A-Za-z])/g, "$1 $2");
-  value = value.replace(/([a-z])([A-Z])/g, "$1 $2");
   for (const [left, right] of GLUED_PAIRS) {
     const pattern = new RegExp(`\\b(${left})(${right})\\b`, "gi");
     value = value.replace(pattern, "$1 $2");

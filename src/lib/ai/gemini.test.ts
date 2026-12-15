@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { extractJsonObject, isGeminiConfigured } from "./gemini.ts";
+import { extractJsonObject, geminiStreamUrl, isGeminiConfigured } from "./gemini.ts";
 
 describe("gemini helpers", () => {
   it("extracts JSON objects from plain and fenced text", () => {
@@ -14,6 +14,12 @@ describe("gemini helpers", () => {
   it("returns null for non-JSON payloads", () => {
     assert.equal(extractJsonObject("no braces here"), null);
     assert.equal(extractJsonObject("{not-json"), null);
+  });
+
+  it("keeps the API key out of the request URL", () => {
+    const url = geminiStreamUrl("gemini-3.5-flash-lite");
+    assert.equal(url.includes("key="), false);
+    assert.match(url, /streamGenerateContent\?alt=sse$/);
   });
 
   it("reports configuration from environment without throwing", () => {
