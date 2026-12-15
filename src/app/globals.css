@@ -3411,3 +3411,80 @@ input:focus-visible {
   color: var(--foreground);
   margin: 0;
 }
+
+
+/* Seller Inline Restock / Add More to Existing Listing */
+.seller-inline-action-links {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.seller-restock-link {
+  color: var(--forest) !important;
+  font-weight: 700 !important;
+}
+.seller-restock-btn {
+  background: var(--mint);
+  border: 1px solid color-mix(in srgb, var(--forest) 28%, var(--line));
+  border-radius: var(--radius-sm);
+  color: var(--forest);
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-top: 4px;
+  padding: 5px 10px;
+  transition: all 0.14s ease;
+}
+.seller-restock-btn:hover {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #fff;
+}
+.seller-restock-editor {
+  background: var(--sand);
+  border: 1px solid color-mix(in srgb, var(--forest) 25%, var(--line));
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px;
+}
+.seller-restock-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  gap: 8px;
+  justify-content: space-between;
+}
+.seller-restock-head span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.seller-restock-head b {
+  color: var(--forest);
+}
+.seller-restock-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seller-restock-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.seller-restock-fields label {
+  display: grid;
+  font-size: 0.78rem;
+  font-weight: 600;
+  gap: 4px;
+}
+.seller-restock-fields input {
+  background: var(--cloud);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  padding: 7px 9px;
+}

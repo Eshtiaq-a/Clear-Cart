@@ -24,6 +24,7 @@ import {
   assessSellerInventory,
   urgencyLabel,
 } from "@/lib/seller-risk";
+import { computeRestockedAmount } from "@/lib/seller-restock";
 import {
   formatStockAmount,
   isValidStockQuantity,
@@ -118,6 +119,13 @@ export function SellerWorkspace({
     batch_code: "",
   });
   const [savingExpiryId, setSavingExpiryId] = useState<string | null>(null);
+  const [restockingId, setRestockingId] = useState<string | null>(null);
+  const [restockDraft, setRestockDraft] = useState({
+    add_stock: "",
+    expiry_date: "",
+    batch_code: "",
+  });
+  const [savingRestockId, setSavingRestockId] = useState<string | null>(null);
 
   async function loadProducts() {
     try {
@@ -168,6 +176,7 @@ export function SellerWorkspace({
   );
 
   function beginExpiryEdit(product: SellerProduct) {
+    setRestockingId(null);
     setEditingExpiryId(product.id);
     setExpiryEdit({
       expiry_date: product.expiry_date ?? "",
@@ -177,6 +186,67 @@ export function SellerWorkspace({
       manufacturing_date: product.manufacturing_date ?? "",
       batch_code: product.batch_code ?? "",
     });
+  }
+
+  function beginRestock(product: SellerProduct) {
+    setEditingExpiryId(null);
+    setRestockingId(product.id);
+    const unit = normalizeStockUnit(product.stock_unit);
+    setRestockDraft({
+      add_stock: unit === "kg" ? "2.5" : "5",
+      expiry_date: product.expiry_date ?? "",
+      batch_code: product.batch_code ?? "",
+    });
+  }
+
+  async function saveRestock(product: SellerProduct) {
+    setError("");
+    setSuccess("");
+    const unit = normalizeStockUnit(product.stock_unit);
+    const preview = computeRestockedAmount({
+      currentStock: product.stock,
+      addStock: restockDraft.add_stock,
+      stockUnit: unit,
+    });
+    if (!preview.ok) {
+      setError(preview.error);
+      return;
+    }
+
+    setSavingRestockId(product.id);
+    try {
+      const payload: Record<string, unknown> = {
+        add_stock: preview.added,
+      };
+      if (restockDraft.expiry_date !== (product.expiry_date ?? "")) {
+        payload.expiry_date = restockDraft.expiry_date || null;
+      }
+      if (restockDraft.batch_code !== (product.batch_code ?? "")) {
+        payload.batch_code = restockDraft.batch_code || null;
+      }
+
+      const response = await fetch(`/api/seller/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error || "Unable to add stock to this listing");
+      }
+
+      setSuccess(
+        `Added +${formatStockAmount(preview.added, unit)} to “${product.name}” (new total: ${formatStockAmount(preview.nextStock, unit)}).`,
+      );
+      setRestockingId(null);
+      await loadProducts();
+      router.refresh();
+    } catch (caughtError) {
+      console.error("Seller restock error:", caughtError);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to add stock to this listing");
+    } finally {
+      setSavingRestockId(null);
+    }
   }
 
   async function saveExpiryEdit(product: SellerProduct) {
@@ -1280,14 +1350,122 @@ export function SellerWorkspace({
                           </div>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          className="seller-edit-expiry-btn"
-                          onClick={() => beginExpiryEdit(product)}
-                        >
-                          Edit expiry transparency
-                        </button>
+                        <div className="seller-inline-action-links">
+                          <button
+                            type="button"
+                            className="seller-edit-expiry-btn"
+                            onClick={() => beginExpiryEdit(product)}
+                          >
+                            Edit expiry transparency
+                          </button>
+                          <button
+                            type="button"
+                            className="seller-edit-expiry-btn seller-restock-link"
+                            onClick={() =>
+                              restockingId === product.id ? setRestockingId(null) : beginRestock(product)
+                            }
+                          >
+                            {restockingId === product.id ? "Close restock" : "+ Add more stock"}
+                          </button>
+                        </div>
                       )}
+                      {restockingId === product.id && (() => {
+                        const unit = normalizeStockUnit(product.stock_unit);
+                        const presets = unit === "kg" ? [1, 2.5, 5, 10] : [1, 5, 10, 25];
+                        const calc = computeRestockedAmount({
+                          currentStock: product.stock,
+                          addStock: restockDraft.add_stock,
+                          stockUnit: unit,
+                        });
+                        return (
+                          <div className="seller-restock-editor" role="region" aria-label={`Add stock to ${product.name}`}>
+                            <div className="seller-restock-head">
+                              <strong>Add more stock to “{product.name}”</strong>
+                              <span>
+                                Current: <b>{formatStockAmount(Number(product.stock), unit)}</b>
+                                {calc.ok && (
+                                  <>
+                                    {" → "}New total: <b>{formatStockAmount(calc.nextStock, unit)}</b>
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                            <div className="seller-restock-presets" role="group" aria-label="Quick add presets">
+                              {presets.map((amt) => (
+                                <button
+                                  key={amt}
+                                  type="button"
+                                  className={
+                                    Number(restockDraft.add_stock) === amt
+                                      ? "urgency-chip active"
+                                      : "urgency-chip"
+                                  }
+                                  onClick={() =>
+                                    setRestockDraft((curr) => ({ ...curr, add_stock: String(amt) }))
+                                  }
+                                >
+                                  +{amt} {unit === "kg" ? "kg" : "pcs"}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="seller-restock-fields">
+                              <label>
+                                Quantity to add ({unit === "kg" ? "kg" : "pieces"})
+                                <input
+                                  type="number"
+                                  min={unit === "kg" ? "0.01" : "1"}
+                                  step={unit === "kg" ? "0.01" : "1"}
+                                  value={restockDraft.add_stock}
+                                  onChange={(event) =>
+                                    setRestockDraft((curr) => ({ ...curr, add_stock: event.target.value }))
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Batch expiry date (optional update)
+                                <input
+                                  type="date"
+                                  value={restockDraft.expiry_date}
+                                  onChange={(event) =>
+                                    setRestockDraft((curr) => ({ ...curr, expiry_date: event.target.value }))
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Batch / lot code (optional)
+                                <input
+                                  value={restockDraft.batch_code}
+                                  placeholder="Same or new batch ID"
+                                  onChange={(event) =>
+                                    setRestockDraft((curr) => ({ ...curr, batch_code: event.target.value }))
+                                  }
+                                />
+                              </label>
+                            </div>
+                            <div className="seller-expiry-editor-actions">
+                              <button
+                                type="button"
+                                className="button button-primary"
+                                disabled={savingRestockId === product.id || !calc.ok}
+                                onClick={() => void saveRestock(product)}
+                              >
+                                {savingRestockId === product.id
+                                  ? "Adding stock…"
+                                  : calc.ok
+                                    ? `Add +${formatStockAmount(calc.added, unit)}`
+                                    : "Enter valid amount"}
+                              </button>
+                              <button
+                                type="button"
+                                className="button button-secondary"
+                                onClick={() => setRestockingId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="seller-product-pricing">
                       <span className="seller-original-price">{formatCurrency(Number(product.original_price))}</span>
@@ -1302,6 +1480,15 @@ export function SellerWorkspace({
                         )}
                       </strong>
                       {risk && <small>Risk {risk.riskScore}</small>}
+                      <button
+                        type="button"
+                        className="seller-restock-btn"
+                        onClick={() =>
+                          restockingId === product.id ? setRestockingId(null) : beginRestock(product)
+                        }
+                      >
+                        + Add stock
+                      </button>
                       <button
                         type="button"
                         className="seller-delete-btn"

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
 import { revalidateCatalogCache } from "@/lib/cache-tags";
 import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
+import { computeRestockedAmount } from "@/lib/seller-restock";
 import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
 export async function PATCH(
@@ -18,16 +19,25 @@ export async function PATCH(
 
     const { data: product, error: productError } = await supabase
       .from("products")
-      .select("id, seller_id, deleted_at, name, description, category, expiry_date, date_type, manufacturing_date, storage_instructions, product_condition, batch_code, stock_unit, category_override_confirmed")
+      .select("id, seller_id, deleted_at, name, description, category, stock, expiry_date, date_type, manufacturing_date, storage_instructions, product_condition, batch_code, stock_unit, category_override_confirmed")
       .eq("id", id)
       .maybeSingle();
+
+    let fallbackOwned: {
+      id: string;
+      seller_id: string | null;
+      deleted_at?: string | null;
+      category?: string | null;
+      stock?: number | null;
+      expiry_date?: string | null;
+    } | null = null;
 
     if (productError) {
       console.error("Seller product ownership lookup error:", productError);
       // Older schemas may lack transparency columns — retry a minimal ownership check.
       const fallback = await supabase
         .from("products")
-        .select("id, seller_id, deleted_at, category, expiry_date")
+        .select("id, seller_id, deleted_at, category, stock, expiry_date")
         .eq("id", id)
         .maybeSingle();
       if (fallback.error || !fallback.data || fallback.data.deleted_at) {
@@ -36,9 +46,10 @@ export async function PATCH(
       if (fallback.data.seller_id !== user.id) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+      fallbackOwned = fallback.data;
     }
 
-    const owned = product ?? null;
+    const owned = product ?? fallbackOwned;
     if (owned) {
       if (owned.deleted_at) {
         return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -67,11 +78,33 @@ export async function PATCH(
       update.discounted_price = discountedPrice;
     }
 
+    if (body.stock !== undefined && body.add_stock !== undefined) {
+      return NextResponse.json(
+        { error: "Supply either stock or add_stock, not both." },
+        { status: 400 },
+      );
+    }
+
+    if (body.add_stock !== undefined) {
+      const unit = body.stock_unit === "kg" || body.stock_unit === "piece"
+        ? body.stock_unit
+        : (owned && "stock_unit" in owned && owned.stock_unit === "kg" ? "kg" : "piece");
+      const restocked = computeRestockedAmount({
+        currentStock: owned?.stock ?? 0,
+        addStock: body.add_stock,
+        stockUnit: unit,
+      });
+      if (!restocked.ok) {
+        return NextResponse.json({ error: restocked.error }, { status: 400 });
+      }
+      update.stock = restocked.nextStock;
+    }
+
     if (body.stock !== undefined) {
       const stock = Number(body.stock);
       const unit = body.stock_unit === "kg" || body.stock_unit === "piece"
         ? body.stock_unit
-        : (owned?.stock_unit === "kg" ? "kg" : "piece");
+        : (owned && "stock_unit" in owned && owned.stock_unit === "kg" ? "kg" : "piece");
       if (!isValidStockQuantity(stock, unit)) {
         return NextResponse.json({
           error: unit === "kg"
@@ -99,25 +132,26 @@ export async function PATCH(
     ].some((key) => body[key] !== undefined);
 
     if (expiryFieldsTouched) {
+      const richOwned = product ?? null;
       const existingCategory = typeof owned?.category === "string" ? owned.category : "";
       const validated = validateExpiryTransparencyFields({
         category: existingCategory,
         expiry_date: body.expiry_date !== undefined ? body.expiry_date : owned?.expiry_date,
-        date_type: body.date_type !== undefined ? body.date_type : owned?.date_type,
+        date_type: body.date_type !== undefined ? body.date_type : richOwned?.date_type,
         storage_instructions: body.storage_instructions !== undefined
           ? body.storage_instructions
-          : owned?.storage_instructions,
+          : richOwned?.storage_instructions,
         product_condition: body.product_condition !== undefined
           ? body.product_condition
-          : owned?.product_condition,
+          : richOwned?.product_condition,
         manufacturing_date: body.manufacturing_date !== undefined
           ? body.manufacturing_date
-          : owned?.manufacturing_date,
-        batch_code: body.batch_code !== undefined ? body.batch_code : owned?.batch_code,
-        name: typeof owned?.name === "string" ? owned.name : "",
-        description: typeof owned?.description === "string" ? owned.description : "",
+          : richOwned?.manufacturing_date,
+        batch_code: body.batch_code !== undefined ? body.batch_code : richOwned?.batch_code,
+        name: typeof richOwned?.name === "string" ? richOwned.name : "",
+        description: typeof richOwned?.description === "string" ? richOwned.description : "",
         category_change_confirmed: body.confirm_category_change === true
-          || owned?.category_override_confirmed === true,
+          || richOwned?.category_override_confirmed === true,
       });
       if (!validated.ok) {
         return NextResponse.json({ error: validated.error }, { status: 400 });
