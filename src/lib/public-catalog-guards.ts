@@ -11,6 +11,8 @@ export function isPublicCatalogProduct(product: Product, now = new Date()): bool
   if (product.originalPrice < product.currentPrice) return false;
 
   const transparency = assessExpiryTransparency({
+    name: product.name,
+    description: product.description,
     category: product.category,
     expiry_date: product.expiry_date ?? product.expiryDate ?? null,
     date_type: product.date_type ?? null,

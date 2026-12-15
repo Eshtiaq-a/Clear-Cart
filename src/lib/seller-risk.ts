@@ -1,4 +1,5 @@
-import { daysUntilExpiry, formatCountdownLabel } from "./expiry.ts";
+import { formatCountdownLabel } from "./expiry.ts";
+import { assessExpiryTransparency } from "./expiry-transparency.ts";
 import { computeSuggestedPrice, type PricingResult } from "./pricing.ts";
 
 export type SellerRiskProduct = {
@@ -7,7 +8,9 @@ export type SellerRiskProduct = {
   original_price: number;
   discounted_price?: number;
   stock: number;
+  category?: string | null;
   expiry_date?: string | null;
+  date_type?: string | null;
   demand_level?: "low" | "medium" | "high" | null;
   price_floor?: number | null;
 };
@@ -29,13 +32,22 @@ const URGENCY_RANK: Record<PricingResult["urgencyLevel"], number> = {
 
 export function assessSellerProductRisk(product: SellerRiskProduct): SellerRiskAssessment {
   const pricing = computeSuggestedPrice({
+    name: product.name,
+    category: product.category,
     original_price: product.original_price,
     expiry_date: product.expiry_date ?? null,
+    date_type: product.date_type ?? null,
     demand_level: product.demand_level ?? "medium",
     stock: product.stock,
     price_floor: product.price_floor ?? 0,
   });
-  const daysToExpiry = daysUntilExpiry(product.expiry_date ?? null);
+  const transparency = assessExpiryTransparency({
+    name: product.name,
+    category: product.category,
+    expiry_date: product.expiry_date ?? null,
+    date_type: product.date_type ?? null,
+  });
+  const daysToExpiry = transparency.daysRemaining;
   const urgency = pricing.urgencyLevel;
   const isAtRisk =
     pricing.blocked

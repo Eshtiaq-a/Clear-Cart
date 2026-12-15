@@ -1,15 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { shiftMarketDate } from "./expiry.ts";
 import { computeSuggestedPrice } from "./pricing.ts";
 
 function dateFromToday(days: number): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + days);
-  return [
-    date.getUTCFullYear(),
-    String(date.getUTCMonth() + 1).padStart(2, "0"),
-    String(date.getUTCDate()).padStart(2, "0"),
-  ].join("-");
+  return shiftMarketDate(days);
 }
 
 test("expired product is blocked", () => {
@@ -93,8 +88,11 @@ test("price floor is enforced", () => {
 
 test("high stock, low demand and near expiry are critical risk", () => {
   const result = computeSuggestedPrice({
+    name: "Yogurt",
+    category: "Groceries & Food",
     original_price: 100,
     expiry_date: dateFromToday(1),
+    date_type: "best_before",
     demand_level: "low",
     stock: 32,
     price_floor: 20,
@@ -118,26 +116,45 @@ test("low stock, high demand and far expiry are low risk", () => {
   assert.ok(result.riskScore >= 0 && result.riskScore <= 35);
 });
 
-test("use_by items expiring before 2-day COD delivery are blocked while past best_before remains discountable", () => {
+test("use_by inside the delivery window and past best_before are blocked with no suggested price", () => {
   const codBlocked = computeSuggestedPrice({
     original_price: 210,
     expiry_date: dateFromToday(1),
     date_type: "use_by",
+    category: "Groceries & Food",
     demand_level: "medium",
     stock: 10,
   });
   assert.equal(codBlocked.blocked, true);
+  assert.equal(codBlocked.suggestedPrice, 0);
 
   const pastBestBefore = computeSuggestedPrice({
     original_price: 950,
     expiry_date: dateFromToday(-3),
     date_type: "best_before",
+    category: "Groceries & Food",
     demand_level: "medium",
     stock: 10,
   });
-  assert.equal(pastBestBefore.blocked, false);
-  assert.equal(pastBestBefore.discountPercent, 40);
-  assert.equal(pastBestBefore.suggestedPrice, 570);
+  assert.equal(pastBestBefore.blocked, true);
+  assert.equal(pastBestBefore.suggestedPrice, 0);
+  assert.match(pastBestBefore.blockedReason || "", /best-before/i);
+});
+
+test("electronics do not receive an expiry discount from a placeholder date", () => {
+  const result = computeSuggestedPrice({
+    name: "Apple iPhone 15",
+    category: "Smartphones",
+    original_price: 112000,
+    expiry_date: "2028-12-31",
+    date_type: "best_before",
+    demand_level: "high",
+    stock: 3,
+  });
+  assert.equal(result.blocked, false);
+  assert.equal(result.discountPercent, 0);
+  assert.ok(result.reasons.some((reason) => /non-perishable/i.test(reason)));
+  assert.equal(result.reasons.some((reason) => /days to expiry/i.test(reason)), false);
 });
 
 test("price floor exceeding original price never pushes suggestedPrice above original", () => {

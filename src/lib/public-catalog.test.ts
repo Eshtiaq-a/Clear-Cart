@@ -47,13 +47,23 @@ describe("isPublicCatalogProduct", () => {
     );
   });
 
-  it("allows past best-before products with a quality-dated label", () => {
+  it("hides food after its best-before date and ignores dates on electronics", () => {
     assert.equal(
       isPublicCatalogProduct(baseProduct({
         expiry_date: "2020-01-01",
         expiryDate: "2020-01-01",
         date_type: "best_before",
         category: "Beauty & Personal Care",
+      })),
+      false,
+    );
+    assert.equal(
+      isPublicCatalogProduct(baseProduct({
+        name: "Desk lamp",
+        category: "Electronics",
+        expiry_date: "2028-12-31",
+        expiryDate: "2028-12-31",
+        date_type: "best_before",
       })),
       true,
     );

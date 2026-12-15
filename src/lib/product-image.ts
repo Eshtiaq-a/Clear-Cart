@@ -22,7 +22,28 @@ export function isAllowedProductImage(file: File): { ok: true } | { ok: false; e
   return { ok: true };
 }
 
+const ALLOWED_IMAGE_HOSTS = new Set([
+  "images.unsplash.com",
+  "placehold.co",
+]);
+
+export function isAllowedProductImageUrl(imageUrl?: string | null): boolean {
+  const trimmed = typeof imageUrl === "string" ? imageUrl.trim() : "";
+  if (!trimmed) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) return true;
+  return parsed.hostname.endsWith(".supabase.co")
+    && parsed.pathname.startsWith("/storage/v1/object/public/");
+}
+
 export function resolveProductImageUrl(imageUrl?: string | null): string {
   const trimmed = typeof imageUrl === "string" ? imageUrl.trim() : "";
-  return trimmed || DEFAULT_PRODUCT_IMAGE_URL;
+  if (!trimmed) return DEFAULT_PRODUCT_IMAGE_URL;
+  return isAllowedProductImageUrl(trimmed) ? trimmed : DEFAULT_PRODUCT_IMAGE_URL;
 }

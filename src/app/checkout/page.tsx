@@ -6,8 +6,20 @@ import { useRouter } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
 import { useCart } from "@/components/cart-provider";
 import { calculateCartTotals } from "@/lib/cart";
-import { DELIVERY_LEAD_DAYS, expiresBeforeDelivery } from "@/lib/expiry";
+import { DELIVERY_LEAD_DAYS } from "@/lib/expiry";
+import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 import { productRepository } from "@/lib/products";
+import type { Product } from "@/data/products";
+
+function lineIsUnsellable(product: Product): boolean {
+  return !assessExpiryTransparency({
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+    date_type: product.date_type ?? null,
+  }).isPurchasable;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -18,9 +30,7 @@ export default function CheckoutPage() {
 
   const blockedLines = useMemo(
     () =>
-      totals.lines.filter(({ product }) =>
-        expiresBeforeDelivery(product.expiry_date ?? product.expiryDate ?? null),
-      ),
+      totals.lines.filter(({ product }) => lineIsUnsellable(product)),
     [totals.lines],
   );
   const checkoutBlocked = blockedLines.length > 0;
@@ -59,7 +69,7 @@ export default function CheckoutPage() {
           <h1>Confirm your order</h1>
           <p>
             Clear Cart uses cash on delivery. Estimated delivery is about {DELIVERY_LEAD_DAYS} days.
-            Items that would expire before then cannot be ordered.
+            Items that fail the expiry rules (past a labelled date, or a use-by date inside the delivery window) cannot be ordered.
           </p>
         </div>
         <form className="checkout-card" onSubmit={placeOrder}>
@@ -76,14 +86,12 @@ export default function CheckoutPage() {
               <div className="checkout-summary" aria-label="Checkout totals">
                 <strong className="checkout-summary-heading">Items</strong>
                 {totals.lines.map(({ product, quantity }) => {
-                  const blocked = expiresBeforeDelivery(
-                    product.expiry_date ?? product.expiryDate ?? null,
-                  );
+                  const blocked = lineIsUnsellable(product);
                   return (
                     <p key={product.id} className={blocked ? "checkout-line-blocked" : undefined}>
                       <span>
                         {product.name} × {quantity}
-                        {blocked ? " — expires before delivery" : ""}
+                        {blocked ? " — not eligible for sale" : ""}
                       </span>
                       <b>{productRepository.formatPrice(product.currentPrice * quantity)}</b>
                     </p>
@@ -108,7 +116,7 @@ export default function CheckoutPage() {
               {checkoutBlocked && (
                 <p className="auth-error" role="alert">
                   Remove {blockedLines.map((line) => line.product.name).join(", ")} from your cart —{" "}
-                  {blockedLines.length === 1 ? "it expires" : "they expire"} before estimated delivery.
+                  {blockedLines.length === 1 ? "it is" : "they are"} not eligible for sale under the expiry rules.
                   {" "}
                   <Link href="/cart">Return to cart</Link>
                 </p>

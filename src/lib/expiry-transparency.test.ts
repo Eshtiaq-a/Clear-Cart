@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { shiftMarketDate } from "./expiry.ts";
 import {
   assessExpiryTransparency,
   getCategoryExpiryPolicy,
@@ -7,13 +8,7 @@ import {
 } from "./expiry-transparency.ts";
 
 function dateFromToday(days: number): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + days);
-  return [
-    date.getUTCFullYear(),
-    String(date.getUTCMonth() + 1).padStart(2, "0"),
-    String(date.getUTCDate()).padStart(2, "0"),
-  ].join("-");
+  return shiftMarketDate(days);
 }
 
 describe("getCategoryExpiryPolicy", () => {
@@ -70,16 +65,31 @@ describe("assessExpiryTransparency", () => {
     assert.equal(legacy.isPurchasable, false);
   });
 
-  it("treats past best-before as quality warning, still purchasable", () => {
-    const result = assessExpiryTransparency({
+  it("does not sell food after a best-before date, and still sells best-before inside the COD window", () => {
+    const past = assessExpiryTransparency({
       category: "Beauty & Personal Care",
       expiry_date: dateFromToday(-2),
       date_type: "best_before",
       storage_instructions: "Store cool and dry",
     });
-    assert.equal(result.status, "past_best_before");
-    assert.equal(result.isPurchasable, true);
-    assert.match(result.safetyNote, /quality/i);
+    assert.equal(past.status, "past_best_before");
+    assert.equal(past.isPurchasable, false);
+    assert.match(past.safetyNote, /not available for purchase/i);
+
+    const tomorrow = assessExpiryTransparency({
+      category: "Groceries & Food",
+      expiry_date: dateFromToday(1),
+      date_type: "best_before",
+    });
+    assert.equal(tomorrow.isPurchasable, true);
+
+    const useByTomorrow = assessExpiryTransparency({
+      category: "Groceries & Food",
+      expiry_date: dateFromToday(1),
+      date_type: "use_by",
+    });
+    assert.equal(useByTomorrow.isPurchasable, false);
+    assert.equal(useByTomorrow.status, "expired");
   });
 
   it("identifies missing expiry without inventing dates", () => {
@@ -90,6 +100,7 @@ describe("assessExpiryTransparency", () => {
     assert.equal(result.status, "missing_expiry");
     assert.equal(result.missingExpiry, true);
     assert.equal(result.expiryDate, null);
+    assert.equal(result.isPurchasable, false);
   });
 });
 

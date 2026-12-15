@@ -148,10 +148,12 @@ describe("assessRescueProduct", () => {
     const result = assessRescueProduct({
       id: "p-floor",
       name: "Cheese",
+      category: "Groceries & Food",
       original_price: 500,
       discounted_price: 480,
       stock: 30,
       expiry_date: dateFromToday(1),
+      date_type: "best_before",
       demand_level: "low",
       price_floor: 450,
     });

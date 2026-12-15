@@ -1,4 +1,5 @@
-import { daysUntilExpiry, DELIVERY_LEAD_DAYS, formatCountdownLabel, parseExpiryDate } from "./expiry.ts";
+import { daysUntilExpiry, DELIVERY_LEAD_DAYS, formatCountdownLabel, marketToday, parseExpiryDate } from "./expiry.ts";
+import { decideExpiryRequirement, PERISHABLE_CATEGORIES } from "./food-signals.ts";
 
 export type ExpiryDateType = "best_before" | "use_by";
 
@@ -18,6 +19,8 @@ export type FreshnessStatus =
   | "missing_expiry";
 
 export type ExpiryTransparencyInput = {
+  name?: string | null;
+  description?: string | null;
   category?: string | null;
   expiry_date?: string | null;
   date_type?: string | null;
@@ -25,6 +28,8 @@ export type ExpiryTransparencyInput = {
   product_condition?: string | null;
   manufacturing_date?: string | null;
   batch_code?: string | null;
+  /** Seller explicitly confirmed a non-food category despite food-like text. */
+  category_change_confirmed?: boolean;
 };
 
 export type CategoryExpiryPolicy = {
@@ -69,9 +74,9 @@ const CONDITION_LABELS: Record<ProductCondition, string> = {
   packaging_damaged: "Packaging damaged",
 };
 
-const FOOD_LIKE = new Set([
-  "Groceries & Food",
-]);
+const FOOD_LIKE = PERISHABLE_CATEGORIES.has("Groceries & Food")
+  ? new Set(["Groceries & Food"])
+  : new Set<string>();
 
 const PERSONAL_CARE_LIKE = new Set([
   "Beauty & Personal Care",
@@ -177,11 +182,30 @@ function remainingLabel(days: number | null, missing: boolean): string {
 }
 
 /**
- * Central freshness / eligibility assessment.
- * - use_by past → expired, not purchasable, not rescue-eligible
- * - best_before past → past_best_before (quality), still purchasable; rescue may continue
- * - null date_type + past date → legacy hard block (matches prior catalog/checkout behavior)
- * - missing date → missing_expiry; purchasable (existing catalog compatibility)
+ * Central freshness / eligibility assessment. Checkout, pricing, Smart Rescue,
+ * listing quality, and the SQL function `listing_is_sellable` must follow this.
+ *
+ * Dates are Asia/Dhaka calendar dates (see marketToday).
+ *
+ * Deliberate best-before vs use-by policy (commercial sale, not donation):
+ * - use_by, or an unspecified/legacy date on a dated listing: not sellable unless
+ *   at least DELIVERY_LEAD_DAYS (2) remain, so the item is still inside its
+ *   use-by date on estimated cash-on-delivery arrival.
+ * - best_before: quality date. Sellable on the labelled day (0 days) and while
+ *   the date is still ahead. The 2-day lead does NOT block it. Once the labelled
+ *   date is in the past, it is NOT sellable. Bangladesh Food Safety Act 2013
+ *   s.29 criminalises selling food after its expiry, and local date labels are
+ *   often ambiguous, so Clear Cart does not sell after a labelled date. OLIO can
+ *   share past-best-before donations after volunteer checks; this marketplace
+ *   does not perform those checks.
+ * - Missing date on an expiry-required category (or food-signalled name): not
+ *   publishable and not purchasable.
+ * - Known non-perishable categories (electronics, fashion, books, furniture, and
+ *   the rest of the non-dated taxonomy): dates are ignored for sellability and
+ *   for expiry discounts, unless the name/description has a food signal and the
+ *   seller has not confirmed the category change.
+ * - No category at all, but a date is present: treated as dated food (strict),
+ *   so legacy callers cannot skip the check by omitting category.
  */
 export function assessExpiryTransparency(
   input: ExpiryTransparencyInput,
@@ -206,22 +230,41 @@ export function assessExpiryTransparency(
       ? input.batch_code.trim()
       : null;
 
+  const requirement = decideExpiryRequirement({
+    name: input.name,
+    description: input.description,
+    category: input.category,
+    categoryChangeConfirmed: input.category_change_confirmed,
+  });
+  const datedWithoutCategory = !String(input.category || "").trim() && Boolean(expiryDate);
+  const applyExpiryRules = requirement.expiryRequired || datedWithoutCategory;
+  if (applyExpiryRules && !categoryPolicy.expiryRequiredOnCreate) {
+    // Food-signalled text, or a dated listing with no category, uses the food policy.
+    Object.assign(categoryPolicy, getCategoryExpiryPolicy("Groceries & Food"));
+  }
+
   const missingExpiry = !expiryDate;
-  const daysRemaining = daysUntilExpiry(expiryDate, now);
+  const daysRemaining = applyExpiryRules
+    ? daysUntilExpiry(expiryDate, marketToday(now))
+    : null;
 
   let status: FreshnessStatus = "missing_expiry";
   let isPurchasable = true;
   let isRescueEligible = false;
 
-  if (missingExpiry || daysRemaining === null) {
-    status = "missing_expiry";
+  if (!applyExpiryRules) {
+    status = missingExpiry ? "missing_expiry" : "fresh";
     isPurchasable = true;
+    isRescueEligible = false;
+  } else if (missingExpiry || daysRemaining === null) {
+    status = "missing_expiry";
+    isPurchasable = false;
     isRescueEligible = false;
   } else if (daysRemaining < 0) {
     if (dateType === "best_before") {
       status = "past_best_before";
-      isPurchasable = true;
-      isRescueEligible = true;
+      isPurchasable = false;
+      isRescueEligible = false;
     } else {
       // use_by or legacy unspecified date_type
       status = "expired";
@@ -254,12 +297,12 @@ export function assessExpiryTransparency(
         : "This product’s labelled date has passed under legacy/unspecified dating rules, so it is not available for purchase.";
     }
     if (status === "past_best_before") {
-      return "Best-before dates relate to quality, not an automatic safety ban. The product remains listed with a clear quality warning.";
+      return "This best-before date has passed. Clear Cart does not sell food after its labelled date, so it is not available for purchase.";
     }
     if (status === "missing_expiry") {
-      return categoryPolicy.expiryRequiredOnCreate
-        ? "Expiry/best-before information is missing. Sellers should add a dated label for this category."
-        : "No dated label was provided for this listing.";
+      return applyExpiryRules
+        ? "Expiry or best-before information is missing. This listing cannot be published or purchased until a dated label is added."
+        : "No dated label is required for this category.";
     }
     if (status === "near_expiry") {
       return "Limited remaining shelf life — check storage guidance and plan to use soon after delivery.";
@@ -320,6 +363,8 @@ function parseOptionalDate(value: unknown, fieldLabel: string): { ok: true; valu
 
 /** Server-side validation for seller create/update expiry transparency fields. */
 export function validateExpiryTransparencyFields(input: {
+  name?: string | null;
+  description?: string | null;
   category?: string | null;
   expiry_date?: unknown;
   date_type?: unknown;
@@ -327,11 +372,22 @@ export function validateExpiryTransparencyFields(input: {
   product_condition?: unknown;
   manufacturing_date?: unknown;
   batch_code?: unknown;
+  category_change_confirmed?: boolean;
+  /**
+   * Ignored when the category or a food signal already requires a date.
+   * Callers cannot waive expiry for food by passing false.
+   */
   requireExpiry?: boolean;
 }): ExpiryFieldValidation {
   const category = typeof input.category === "string" ? input.category : "";
   const policy = getCategoryExpiryPolicy(category);
-  const requireExpiry = input.requireExpiry ?? policy.expiryRequiredOnCreate;
+  const requirement = decideExpiryRequirement({
+    name: input.name,
+    description: input.description,
+    category,
+    categoryChangeConfirmed: input.category_change_confirmed,
+  });
+  const requireExpiry = requirement.expiryRequired || Boolean(input.requireExpiry);
 
   const expiryParsed = parseOptionalDate(input.expiry_date, "Expiry / best-before date");
   if (!expiryParsed.ok) return expiryParsed;
@@ -383,10 +439,34 @@ export function validateExpiryTransparencyFields(input: {
     return { ok: false, error: "Manufacturing date cannot be after the expiry / best-before date" };
   }
 
-  if (expiryParsed.value && dateType === "use_by") {
-    const days = daysUntilExpiry(expiryParsed.value);
-    if (days !== null && days < 0) {
-      return { ok: false, error: "Use-by date cannot be in the past for a new or updated listing" };
+  if (expiryParsed.value || requireExpiry) {
+    const assessment = assessExpiryTransparency({
+      category,
+      expiry_date: expiryParsed.value,
+      date_type: dateType,
+      name: input.name,
+      description: input.description,
+      category_change_confirmed: input.category_change_confirmed,
+    });
+    if (!assessment.isPurchasable) {
+      if (assessment.status === "missing_expiry") {
+        return {
+          ok: false,
+          error: `${policy.label} listings require an expiry or best-before date`,
+        };
+      }
+      if (assessment.status === "past_best_before") {
+        return {
+          ok: false,
+          error: "Best-before date is in the past. Clear Cart does not publish food after its labelled date.",
+        };
+      }
+      return {
+        ok: false,
+        error: assessment.daysRemaining !== null && assessment.daysRemaining >= 0
+          ? "Use-by date is inside the delivery window. The product would expire before cash-on-delivery arrival."
+          : "Use-by date cannot be in the past for a new or updated listing",
+      };
     }
   }
 
@@ -404,6 +484,9 @@ export function validateExpiryTransparencyFields(input: {
 }
 
 export function cardFreshnessLabel(assessment: ExpiryTransparencyAssessment): string | null {
+  if (!assessment.categoryPolicy.expiryRequiredOnCreate && assessment.daysRemaining === null) {
+    return null;
+  }
   if (assessment.missingExpiry) {
     return assessment.categoryPolicy.expiryRequiredOnCreate ? "Expiry info missing" : null;
   }
