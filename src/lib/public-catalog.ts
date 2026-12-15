@@ -41,9 +41,30 @@ async function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
   }
 }
 
+function logCatalogError(label: string, error: unknown) {
+  const details = error && typeof error === "object"
+    ? error as { message?: string; code?: string; details?: string; hint?: string }
+    : null;
+  console.error(
+    label,
+    details?.message || error,
+    details?.code || "",
+    details?.details || "",
+    details?.hint || "",
+  );
+}
+
 /**
  * Shared public catalog loader used by `/api/products` and the homepage.
- * Falls back to the demo seed when Supabase is empty, misconfigured, or slow.
+ *
+ * The sellability filter is applied in TypeScript (`isPublicCatalogProduct`).
+ * It does not read migration 014 columns. The SQL policy added in 014
+ * (`seller_is_active`) only affects which rows PostgREST returns after that
+ * migration is applied. Before 014, a missing column or a failed rich select
+ * falls through to a smaller column list instead of looking like an empty shop.
+ *
+ * Demo products are not shown in production. Apply migrations 014 then 015
+ * before relying on the new checkout and event functions.
  */
 export async function getPublicCatalog(options?: {
   category?: string | null;
@@ -73,7 +94,8 @@ export async function getPublicCatalog(options?: {
       if (primary.error) throw primary.error;
       rows = (primary.data ?? []) as ProductRow[];
     } catch (primaryError) {
-      // Older schemas may lack deleted_at, or the first query timed out.
+      logCatalogError("Supabase products list error:", primaryError);
+      // Older schemas may lack deleted_at or transparency columns.
       let fallbackQuery = supabase
         .from("products")
         .select(
@@ -86,19 +108,30 @@ export async function getPublicCatalog(options?: {
       try {
         const fallback = await withTimeout(fallbackQuery, CATALOG_TIMEOUT_MS);
         if (fallback.error) {
-          console.error(
-            "Supabase products list error — falling back to demo catalog:",
-            primaryError,
-          );
-          if (!demoCatalogAllowed()) {
+          logCatalogError("Supabase products legacy list error:", fallback.error);
+          let minimalQuery = supabase
+            .from("products")
+            .select("id, name, description, category, original_price, discounted_price, stock, image_url, expiry_date, created_at")
+            .order("created_at", { ascending: false })
+            .limit(limit);
+          if (category) minimalQuery = minimalQuery.eq("category", category);
+          const minimal = await withTimeout(minimalQuery, CATALOG_TIMEOUT_MS).catch((minimalError: unknown) => {
+            logCatalogError("Supabase products minimal list error:", minimalError);
+            return { data: null, error: minimalError };
+          });
+          if (!minimal.error && minimal.data) {
+            rows = minimal.data as ProductRow[];
+          } else if (!demoCatalogAllowed()) {
             return { products: [], source: "supabase", error: "Live catalog unavailable." };
+          } else {
+            return {
+              ...demoCatalog(category),
+              error: "Live catalog unavailable; showing fallback inventory.",
+            };
           }
-          return {
-            ...demoCatalog(category),
-            error: "Live catalog unavailable; showing fallback inventory.",
-          };
+        } else {
+          rows = (fallback.data ?? []) as ProductRow[];
         }
-        rows = (fallback.data ?? []) as ProductRow[];
       } catch (fallbackError) {
         console.error(
           "Supabase products list timed out — falling back to demo catalog:",
