@@ -15,8 +15,9 @@ const DEFAULT_MODELS = [
   "gemini-3.8-flash",
 ];
 
-/** Free-tier Gemini can sit 10–20s under load; keep under typical Vercel maxDuration. */
-const REQUEST_TIMEOUT_MS = 22_000;
+/** Per-attempt cap. Two sequential attempts stay inside the 30s route maxDuration. */
+const REQUEST_TIMEOUT_MS = 10_000;
+const TOTAL_BUDGET_MS = 22_000;
 
 export function getGeminiApiKey(): string | null {
   const key = process.env.GEMINI_API_KEY?.trim()
@@ -49,6 +50,7 @@ function buildRequestBody(
   temperature: number,
   image?: GeminiImageInput | null,
   maxOutputTokens = 384,
+  json = false,
 ) {
   const parts: Array<Record<string, unknown>> = [{ text: prompt }];
   if (image?.base64 && image.mimeType) {
@@ -64,6 +66,7 @@ function buildRequestBody(
     generationConfig: {
       temperature,
       maxOutputTokens,
+      ...(json ? { responseMimeType: "application/json" } : {}),
     },
   };
 }
@@ -75,6 +78,10 @@ function extractText(payload: GeminiContent | null): string {
     .trim() || "";
 }
 
+export function geminiStreamUrl(model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+}
+
 async function callGeminiModel(
   apiKey: string,
   model: string,
@@ -82,21 +89,23 @@ async function callGeminiModel(
   temperature: number,
   image?: GeminiImageInput | null,
   maxOutputTokens = 384,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  json = false,
 ): Promise<string> {
-  // Streaming returns earlier under load than waiting for full generateContent.
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent`
-    + `?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const url = geminiStreamUrl(model);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       signal: controller.signal,
-      body: JSON.stringify(buildRequestBody(prompt, temperature, image, maxOutputTokens)),
+      body: JSON.stringify(buildRequestBody(prompt, temperature, image, maxOutputTokens, json)),
     });
 
     if (!response.ok) {
@@ -143,7 +152,7 @@ async function callGeminiModel(
     return text;
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error(`${model}: timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+      throw new Error(`${model}: timed out after ${Math.round(timeoutMs / 1000)}s`);
     }
     throw error;
   } finally {
@@ -158,6 +167,8 @@ export async function generateGeminiText(
     model?: string;
     image?: GeminiImageInput | null;
     maxOutputTokens?: number;
+    /** Ask Gemini for JSON. Callers still validate the parsed object. */
+    json?: boolean;
   },
 ): Promise<string | null> {
   const apiKey = getGeminiApiKey();
@@ -165,30 +176,13 @@ export async function generateGeminiText(
 
   const temperature = options?.temperature ?? 0.35;
   const maxOutputTokens = options?.maxOutputTokens ?? 384;
-  const models = modelCandidates(options?.model);
+  const models = modelCandidates(options?.model).slice(0, 2);
   const errors: string[] = [];
+  const started = Date.now();
 
-  // Race the first two models so a slow/overloaded one does not block a faster sibling.
-  const primary = models.slice(0, 2);
-  if (primary.length > 0) {
-    try {
-      return await Promise.any(
-        primary.map((model) =>
-          callGeminiModel(apiKey, model, prompt, temperature, options?.image, maxOutputTokens)
-        ),
-      );
-    } catch (aggregate) {
-      if (aggregate instanceof AggregateError) {
-        for (const error of aggregate.errors) {
-          errors.push(error instanceof Error ? error.message : String(error));
-        }
-      } else {
-        errors.push(aggregate instanceof Error ? aggregate.message : String(aggregate));
-      }
-    }
-  }
-
-  for (const model of models.slice(2)) {
+  for (const model of models) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
+    if (remaining < 1_500) break;
     try {
       return await callGeminiModel(
         apiKey,
@@ -197,6 +191,8 @@ export async function generateGeminiText(
         temperature,
         options?.image,
         maxOutputTokens,
+        Math.min(REQUEST_TIMEOUT_MS, remaining),
+        Boolean(options?.json),
       );
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));

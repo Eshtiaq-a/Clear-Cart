@@ -45,7 +45,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch("/api/cart");
         if (!response.ok) return;
-        const rows = await response.json() as Array<{
+        const payload = await response.json();
+        if (!Array.isArray(payload)) return;
+        const rows = payload as Array<{
           id: string;
           product_id: string;
           quantity: number;
@@ -97,7 +99,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!product.id || product.status === "sold-out" || product.remainingStock <= 0) {
         throw new Error("This product is unavailable.");
       }
-      const safeQuantity = Math.max(1, Math.min(product.remainingStock, Math.floor(quantity)));
+      const unit = product.stock_unit ?? product.stockUnit;
+      const safeQuantity = unit === "kg"
+        ? Math.min(product.remainingStock, Math.round(Math.max(quantity, 0.01) * 100) / 100)
+        : Math.max(1, Math.min(product.remainingStock, Math.floor(quantity)));
       const response = await fetch("/api/cart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

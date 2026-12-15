@@ -2,6 +2,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { recognizeProduct } from "@/lib/ai/product-recognition";
 import { requireApprovedSeller } from "@/lib/authz";
 import type { GeminiImageInput } from "@/lib/ai/gemini";
+import { clientRateKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
 
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest) {
     if (!authz.ok) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
+    const limit = rateLimit(clientRateKey(request, `recognition:${authz.user.id}`), 8, 60_000);
+    if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
 
     const body = await request.json() as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -62,7 +65,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Product recognition error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to analyze product image" },
+      { error: "Unable to analyze product image" },
       { status: 500 },
     );
   }

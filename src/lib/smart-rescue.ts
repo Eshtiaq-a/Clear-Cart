@@ -158,7 +158,7 @@ export function buildRescueExplanation(input: {
   } = input;
 
   if (eligibility === "expired") {
-    return "Not eligible for rescue pricing: this product has already passed its best-before date and should not be offered for sale.";
+    return "Not eligible for rescue pricing: this product is not available for purchase.";
   }
   if (eligibility === "out_of_stock") {
     return "No rescue recommendation: available inventory is zero, so there is nothing left to discount.";
@@ -211,6 +211,7 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
     ? Math.max(0, Number(product.price_floor))
     : 0;
   const transparency = assessExpiryTransparency({
+    name: product.name,
     category: product.category,
     expiry_date: product.expiry_date,
     date_type: product.date_type,
@@ -340,8 +341,8 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
     };
   }
 
-  // Align with Expiry Transparency: unsafe/expired products cannot get sell-on discounts.
-  if (transparency.status === "expired") {
+  // Align with Expiry Transparency: unsellable products cannot get a discount-to-sell price.
+  if (!transparency.isPurchasable && transparency.status !== "missing_expiry") {
     return {
       ...shared,
       originalPrice,
@@ -351,7 +352,7 @@ export function assessRescueProduct(product: RescueProductInput): RescueRecommen
       eligibility: "expired",
       recommendedAction: "Do not discount for resale — remove or dispose per your policy",
       suggestedDiscountPercent: 0,
-      suggestedPrice: roundCurrency(currentPrice),
+      suggestedPrice: 0,
       customerSavingsPerUnit: 0,
       priceFloor,
       explanation: `${transparency.safetyNote} Smart Rescue will not recommend a discount-to-sell action.`,

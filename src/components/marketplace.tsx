@@ -49,6 +49,9 @@ export function ProductCard({ product, onWishlistChange }: { product: Product; o
     if (result.ok) {
       setAdded(true);
       window.setTimeout(() => setAdded(false), 1800);
+    } else if (result.unauthorized) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      router.push(`/login?next=${next}`);
     }
     window.setTimeout(() => setIsAdding(false), 350);
   }
@@ -218,7 +221,9 @@ export function SiteHeader() {
 
     loadUser();
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      loadUser();
+      window.setTimeout(() => {
+        void loadUser();
+      }, 0);
     });
 
     function refreshOnFocus() {
@@ -232,7 +237,7 @@ export function SiteHeader() {
       window.removeEventListener("focus", refreshOnFocus);
       document.removeEventListener("visibilitychange", refreshOnFocus);
     };
-  }, []);
+  }, [pathname]);
 
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();

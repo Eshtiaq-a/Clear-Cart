@@ -3,6 +3,7 @@ import { assessExpiryTransparency } from "./expiry-transparency.ts";
 export type DemandLevel = "low" | "medium" | "high";
 
 export type PricingProduct = {
+  name?: string | null;
   original_price?: number | null;
   expiry_date?: string | null;
   date_type?: string | null;
@@ -81,8 +82,8 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
       blocked: true,
       blockedReason: "Out of stock",
       discountPercent: 0,
-      suggestedPrice: roundCurrency(originalPrice),
-      reasons: ["Out of stock"],
+      suggestedPrice: 0,
+      reasons: ["Out of stock", "No suggested price while the listing cannot be sold."],
       riskScore: 100,
       urgencyLevel: "critical",
       isEstimate: true,
@@ -93,24 +94,24 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
     category: product.category,
     expiry_date: product.expiry_date ?? null,
     date_type: product.date_type ?? null,
+    name: product.name ?? null,
   });
   daysToExpiry = transparency.daysRemaining;
 
-  const isCodLeadBlockedUseBy =
-    transparency.status === "expired" && transparency.dateType === "use_by";
-  const isPastHardExpired =
-    transparency.status === "expired" && daysToExpiry !== null && daysToExpiry < 0;
-
-  if (isPastHardExpired || isCodLeadBlockedUseBy) {
+  if (!transparency.isPurchasable) {
+    const beforeDelivery = daysToExpiry !== null && daysToExpiry >= 0;
     return {
       blocked: true,
-      blockedReason:
-        daysToExpiry !== null && daysToExpiry >= 0
-          ? "Product expires before COD delivery and cannot be sold"
-          : "Product has expired and cannot be sold",
+      blockedReason: beforeDelivery
+        ? "Product expires before COD delivery and cannot be sold"
+        : transparency.status === "past_best_before"
+          ? "Best-before date has passed and the product cannot be sold"
+          : transparency.status === "missing_expiry"
+            ? "Expiry date is required before this product can be sold"
+            : "Product has expired and cannot be sold",
       discountPercent: 0,
-      suggestedPrice: roundCurrency(originalPrice),
-      reasons: ["Expired or delivery-ineligible products cannot receive a suggested price"],
+      suggestedPrice: 0,
+      reasons: ["No suggested price — this listing cannot be sold."],
       riskScore: 100,
       urgencyLevel: "critical",
       isEstimate: true,
@@ -118,9 +119,13 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
   }
 
   let discountPercent = 0;
-  if (transparency.status === "past_best_before") {
-    discountPercent = 40;
-    reasons.push("Past best-before (quality) → 40% urgent clearance base discount");
+  const perishable = transparency.categoryPolicy.expiryRequiredOnCreate;
+  if (!perishable) {
+    reasons.push(
+      product.expiry_date
+        ? "Non-perishable listing — expiry is not used in the discount."
+        : "No expiry date set — discount based on stock/demand only",
+    );
   } else if (daysToExpiry !== null && daysToExpiry >= 0 && daysToExpiry <= 2) {
     discountPercent = 40;
     reasons.push(`${daysToExpiry} ${daysToExpiry === 1 ? "day" : "days"} to expiry → 40% base discount`);
@@ -162,8 +167,8 @@ export function computeSuggestedPrice(product: PricingProduct): PricingResult {
 
   // Risk weights: expiry urgency 50 points, stock pressure 25, low demand 25,
   // and low sales-velocity coverage 25. The total is clamped to 0-100.
-  let expiryRisk = 10;
-  if (daysToExpiry !== null) {
+  let expiryRisk = perishable ? 10 : 0;
+  if (perishable && daysToExpiry !== null) {
     if (daysToExpiry <= 1) expiryRisk = 50;
     else if (daysToExpiry <= 3) expiryRisk = 40;
     else if (daysToExpiry <= 7) expiryRisk = 25;

@@ -85,18 +85,20 @@ export async function GET(request: NextRequest) {
     for (const order of orderRows) {
       const total = Number(order.total) || 0;
       const status = String(order.status || "pending");
-      if (status !== "cancelled") revenue += total;
+      const countsAsSale = status === "confirmed" || status === "delivered";
+      if (countsAsSale) revenue += total;
       if (status === "pending" || status === "confirmed") pendingOrders += 1;
       if (status === "delivered") completedOrders += 1;
       if (status === "cancelled") cancelledOrders += 1;
 
       const day = String(order.created_at || "").slice(0, 10);
       const bucket = dayMap.get(day);
-      if (bucket && status !== "cancelled") {
+      if (bucket && countsAsSale) {
         bucket.revenue += total;
         bucket.orders += 1;
       }
 
+      if (!countsAsSale) continue;
       const items = Array.isArray(order.order_items) ? order.order_items : [];
       for (const item of items) {
         const product = Array.isArray(item.products) ? item.products[0] : item.products;
@@ -132,7 +134,10 @@ export async function GET(request: NextRequest) {
     }
 
     const orderCount = orderRows.length;
-    const nonCancelled = orderRows.filter((order) => order.status !== "cancelled").length;
+    const nonCancelled = orderRows.filter((order) => {
+      const status = String(order.status || "");
+      return status === "confirmed" || status === "delivered";
+    }).length;
 
     const rankedSellers = [...sellerSales.values()]
       .map((item) => ({

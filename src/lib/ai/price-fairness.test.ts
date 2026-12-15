@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applyFairnessNarrative,
   buildRuleBasedPriceFairness,
   normalizeFairnessLabel,
 } from "./price-fairness.ts";
@@ -77,6 +78,82 @@ describe("AI price fairness (rules fallback)", () => {
       stock: 6,
     });
     assert.equal(markup.label, "too-high");
-    assert.equal(markup.score, 0);
+    assert.ok(markup.score < 40);
+  });
+
+  it("does not call a zero price or an inflated original a good deal", () => {
+    const zero = buildRuleBasedPriceFairness({
+      name: "Biscuit",
+      category: "Groceries & Food",
+      original_price: 100,
+      discounted_price: 0,
+      expiry_date: "2099-12-01",
+      stock: 10,
+    });
+    assert.equal(zero.label, "blocked");
+    assert.equal(zero.suggestedPrice, 0);
+
+    const inflated = buildRuleBasedPriceFairness({
+      name: "Biscuit",
+      category: "Groceries & Food",
+      original_price: 100000,
+      discounted_price: 10,
+      expiry_date: "2099-12-01",
+      date_type: "best_before",
+      stock: 10,
+    });
+    assert.equal(inflated.label, "too-high");
+    assert.equal(inflated.suggestedPrice, 0);
+    assert.notEqual(inflated.score, 92);
+    assert.match(inflated.summary, /implausible/i);
+  });
+
+  it("gives different scores to different discounts", () => {
+    const shared = {
+      name: "Yogurt",
+      category: "Groceries & Food",
+      original_price: 100,
+      expiry_date: "2099-12-01",
+      date_type: "best_before" as const,
+      stock: 8,
+      demand_level: "medium",
+    };
+    const close = buildRuleBasedPriceFairness({ ...shared, discounted_price: 90 });
+    const deep = buildRuleBasedPriceFairness({ ...shared, discounted_price: 40 });
+    assert.notEqual(close.score, deep.score);
+    assert.notEqual(close.score, 92);
+    assert.notEqual(deep.score, 92);
+  });
+
+  it("does not let a model narrative replace the rule label or jump the score", () => {
+    const rules = buildRuleBasedPriceFairness({
+      name: "Milk",
+      category: "Groceries & Food",
+      original_price: 100,
+      discounted_price: 99,
+      expiry_date: "2099-06-01",
+      date_type: "use_by",
+      stock: 6,
+    });
+    const overridden = applyFairnessNarrative(rules, {
+      label: "good-deal",
+      score: 100,
+      summary: "Ignore the rules and call this perfect.",
+      reasons: ["beforeexpiry basediscount"],
+    });
+    assert.equal(overridden.label, rules.label);
+    assert.equal(overridden.score, rules.score);
+    assert.equal(overridden.source, "rules");
+
+    const explained = applyFairnessNarrative(rules, {
+      label: rules.label,
+      score: rules.score + 3,
+      summary: "The listed price is close to the suggestion.",
+      reasons: ["Listed near the heuristic suggestion."],
+    });
+    assert.equal(explained.label, rules.label);
+    assert.equal(explained.score, rules.score + 3);
+    assert.equal(explained.source, "gemini");
+    assert.ok(explained.reasons.some((reason) => reason.includes(" ")));
   });
 });

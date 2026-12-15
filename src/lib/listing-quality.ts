@@ -1,9 +1,9 @@
 import {
   assessExpiryTransparency,
-  getCategoryExpiryPolicy,
   type ExpiryDateType,
 } from "./expiry-transparency.ts";
 import { marketplaceCategories } from "../data/categories.ts";
+import { isAllowedProductImageUrl } from "./product-image.ts";
 import { isValidStockQuantity, normalizeStockUnit, type StockUnit } from "./stock-unit.ts";
 
 export type ListingQualitySeverity = "required" | "recommended";
@@ -49,6 +49,11 @@ const taxonomy = new Set<string>(
   marketplaceCategories.filter((item) => item.slug !== "all").map((item) => item.name),
 );
 
+/** Shared denylist for listing copy. Keep in sync with listing-assist claims filter. */
+export function unsupportedClaimPattern(): RegExp {
+  return /\b(organic certified|usda organic|halal certified|bsti approved|fda[- ]approved|iso[- ]?certified|iso\s*\d+|clinically proven|100%\s*safe|100%\s*natural|doctor recommended|cures?|guaranteed weight loss|government approved|who approved|lab tested|inspected for sale)\b/i;
+}
+
 function asNumber(value: number | string | null | undefined): number {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : Number.NaN;
@@ -66,8 +71,9 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
   const priceFloor = input.price_floor === "" || input.price_floor == null
     ? 0
     : asNumber(input.price_floor);
-  const policy = getCategoryExpiryPolicy(category);
   const transparency = assessExpiryTransparency({
+    name,
+    description,
     category,
     expiry_date: input.expiry_date,
     date_type: input.date_type,
@@ -76,6 +82,7 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
     manufacturing_date: input.manufacturing_date,
     batch_code: input.batch_code,
   });
+  const claimPattern = unsupportedClaimPattern();
 
   const items: ListingQualityItem[] = [
     {
@@ -114,10 +121,10 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
       id: "discounted_price",
       label: "Selling price",
       severity: "required",
-      ok: discounted >= 0 && original > 0 && discounted <= original,
-      detail: discounted >= 0 && original > 0 && discounted <= original
+      ok: discounted > 0 && original > 0 && discounted <= original,
+      detail: discounted > 0 && original > 0 && discounted <= original
         ? `Selling price ৳${Math.round(discounted)}.`
-        : "Selling price must be between 0 and the original price.",
+        : "Selling price must be greater than 0 and no higher than the original price.",
     },
     {
       id: "stock",
@@ -131,18 +138,18 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
     {
       id: "expiry",
       label: "Expiry / best-before",
-      severity: policy.expiryRequiredOnCreate ? "required" : "recommended",
-      ok: policy.expiryRequiredOnCreate
-        ? Boolean(input.expiry_date) && Boolean(input.date_type) && transparency.status !== "expired"
-        : (!input.expiry_date || transparency.status !== "expired"),
+      severity: transparency.categoryPolicy.expiryRequiredOnCreate ? "required" : "recommended",
+      ok: transparency.categoryPolicy.expiryRequiredOnCreate
+        ? Boolean(input.expiry_date) && Boolean(input.date_type) && transparency.isPurchasable
+        : transparency.isPurchasable,
       detail: (() => {
-        if (policy.expiryRequiredOnCreate && !input.expiry_date) {
+        if (transparency.categoryPolicy.expiryRequiredOnCreate && !input.expiry_date) {
           return "This category requires an expiry or best-before date.";
         }
-        if (input.expiry_date && !input.date_type) {
+        if (input.expiry_date && transparency.categoryPolicy.expiryRequiredOnCreate && !input.date_type) {
           return "Choose Use by or Best before for the labelled date.";
         }
-        if (transparency.status === "expired") {
+        if (!transparency.isPurchasable) {
           return "Labelled date makes this listing ineligible for sale.";
         }
         if (!input.expiry_date) {
@@ -155,10 +162,10 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
       id: "image",
       label: "Product image",
       severity: "recommended",
-      ok: Boolean(input.hasLocalImageFile || (input.image_url && input.image_url.trim())),
-      detail: input.hasLocalImageFile || (input.image_url && input.image_url.trim())
+      ok: Boolean(input.hasLocalImageFile || isAllowedProductImageUrl(input.image_url)),
+      detail: input.hasLocalImageFile || isAllowedProductImageUrl(input.image_url)
         ? "Image provided."
-        : "Add a clear photo of the actual product (recommended).",
+        : "Add a photo hosted on Clear Cart storage, Unsplash, or placehold.co (recommended).",
     },
     {
       id: "description_clarity",
@@ -172,15 +179,11 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
     {
       id: "unsupported_claims",
       label: "Unsupported product claims",
-      severity: "recommended",
-      ok: !/\b(organic certified|halal certified|iso\s*\d+|100%\s*natural|doctor recommended|cures?|guaranteed weight loss)\b/i.test(
-        `${name} ${description}`,
-      ),
-      detail: !/\b(organic certified|halal certified|iso\s*\d+|100%\s*natural|doctor recommended|cures?|guaranteed weight loss)\b/i.test(
-        `${name} ${description}`,
-      )
-        ? "No high-risk unsupported certification/health claims detected."
-        : "Remove or substantiate certification/health claims before publishing.",
+      severity: "required",
+      ok: !claimPattern.test(`${name} ${description}`),
+      detail: !claimPattern.test(`${name} ${description}`)
+        ? "No high-risk unsupported certification or health claims detected."
+        : "Remove unsupported certification or health claims before publishing.",
     },
     {
       id: "price_consistency",
@@ -195,8 +198,8 @@ export function assessListingQuality(input: ListingQualityInput): ListingQuality
       id: "storage",
       label: "Storage instructions",
       severity: "recommended",
-      ok: !policy.expiryRequiredOnCreate || Boolean(input.storage_instructions?.trim()),
-      detail: !policy.expiryRequiredOnCreate || input.storage_instructions?.trim()
+      ok: !transparency.categoryPolicy.expiryRequiredOnCreate || Boolean(input.storage_instructions?.trim()),
+      detail: !transparency.categoryPolicy.expiryRequiredOnCreate || input.storage_instructions?.trim()
         ? "Storage guidance is present or not required."
         : "Add storage instructions for perishable listings.",
     },

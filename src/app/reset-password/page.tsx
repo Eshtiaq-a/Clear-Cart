@@ -73,13 +73,11 @@ function ResetPasswordForm() {
     const supabase = createSupabaseBrowserClient();
     const queryError = searchParams.get("error");
 
-    if (queryError === "expired") {
-      setState({ status: "expired" });
-      return;
-    }
-    if (queryError === "invalid") {
-      setState({ status: "invalid" });
-      return;
+    if (queryError === "expired" || queryError === "invalid") {
+      const timer = window.setTimeout(() => {
+        setState({ status: queryError === "expired" ? "expired" : "invalid" });
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
 
     async function establishRecoverySession() {

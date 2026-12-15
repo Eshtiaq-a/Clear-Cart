@@ -251,7 +251,9 @@ export function SellerWorkspace({
       setForm((current) => ({
         ...current,
         description: assist.description,
-        category: assist.suggested_category || current.category,
+        category: assist.category_change_requires_confirmation
+          ? current.category
+          : (assist.suggested_category || current.category),
         demand_level: assist.demand_level,
       }));
       setShowListingPreview(true);
@@ -307,8 +309,12 @@ export function SellerWorkspace({
       setRecognition(result);
       setForm((current) => ({
         ...current,
-        name: current.name.trim() || result.suggested_name || current.name,
-        category: result.suggested_category || current.category,
+        name: result.not_a_product
+          ? current.name
+          : (current.name.trim() || result.suggested_name || current.name),
+        category: result.not_a_product
+          ? current.category
+          : (result.suggested_category || current.category),
       }));
       setSuccess(
         result.source === "gemini"
@@ -327,16 +333,16 @@ export function SellerWorkspace({
     const originalPrice = Number(form.original_price);
     const priceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
     if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !form.expiry_date || form.stock === "") {
-      setFairness(null);
-      return;
+      const timer = window.setTimeout(() => setFairness(null), 0);
+      return () => window.clearTimeout(timer);
     }
 
     const draftDiscounted = form.discounted_price.trim() === ""
       ? null
       : Number(form.discounted_price);
     if (draftDiscounted !== null && (!Number.isFinite(draftDiscounted) || draftDiscounted < 0)) {
-      setFairness(null);
-      return;
+      const timer = window.setTimeout(() => setFairness(null), 0);
+      return () => window.clearTimeout(timer);
     }
 
     const provisionalPrice = draftDiscounted ?? computeSuggestedPrice({
@@ -358,6 +364,7 @@ export function SellerWorkspace({
             original_price: originalPrice,
             discounted_price: provisionalPrice,
             expiry_date: form.expiry_date,
+            date_type: form.date_type,
             demand_level: form.demand_level,
             stock: form.stock,
             price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
@@ -369,7 +376,7 @@ export function SellerWorkspace({
       } catch (caughtError) {
         console.warn("Price fairness check skipped:", caughtError);
       }
-    }, 350);
+    }, 800);
 
     return () => window.clearTimeout(timer);
   }, [
@@ -381,6 +388,7 @@ export function SellerWorkspace({
     form.demand_level,
     form.stock,
     form.price_floor,
+    form.date_type,
   ]);
 
   function clearImageSelection() {
@@ -726,7 +734,14 @@ export function SellerWorkspace({
                 {recognition.fallbackReason && (
                   <p className="seller-ai-fallback">{recognition.fallbackReason}</p>
                 )}
-                <p>Suggested category: <b>{recognition.suggested_category}</b> (override anytime).</p>
+                {recognition.not_a_product ? (
+                  <p>This image does not look like a product. No category was applied. Upload a photo of the item you are selling.</p>
+                ) : (
+                  <p>
+                    Suggested category: <b>{recognition.suggested_category || "uncertain"}</b>
+                    {recognition.uncertainty === "high" ? " — low confidence, please confirm." : " (override anytime)."}
+                  </p>
+                )}
                 {recognition.visible_characteristics.length > 0 && (
                   <ul>
                     {recognition.visible_characteristics.map((item) => <li key={item}>{item}</li>)}

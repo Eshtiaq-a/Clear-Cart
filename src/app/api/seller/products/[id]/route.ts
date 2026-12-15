@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApprovedSeller } from "@/lib/authz";
 import { validateExpiryTransparencyFields } from "@/lib/expiry-transparency";
-import { normalizeStockUnit } from "@/lib/stock-unit";
+import { isValidStockQuantity, normalizeStockUnit } from "@/lib/stock-unit";
 
 export async function PATCH(
   request: NextRequest,
@@ -17,7 +17,7 @@ export async function PATCH(
 
     const { data: product, error: productError } = await supabase
       .from("products")
-      .select("id, seller_id, deleted_at, category, expiry_date, date_type, manufacturing_date, storage_instructions, product_condition, batch_code")
+      .select("id, seller_id, deleted_at, name, description, category, expiry_date, date_type, manufacturing_date, storage_instructions, product_condition, batch_code, stock_unit, category_override_confirmed")
       .eq("id", id)
       .maybeSingle();
 
@@ -68,8 +68,15 @@ export async function PATCH(
 
     if (body.stock !== undefined) {
       const stock = Number(body.stock);
-      if (!Number.isFinite(stock) || stock < 0) {
-        return NextResponse.json({ error: "Enter a valid stock quantity" }, { status: 400 });
+      const unit = body.stock_unit === "kg" || body.stock_unit === "piece"
+        ? body.stock_unit
+        : (owned?.stock_unit === "kg" ? "kg" : "piece");
+      if (!isValidStockQuantity(stock, unit)) {
+        return NextResponse.json({
+          error: unit === "kg"
+            ? "Enter stock in kg (up to 2 decimal places)."
+            : "Piece stock must be a whole number.",
+        }, { status: 400 });
       }
       update.stock = stock;
     }
@@ -106,7 +113,10 @@ export async function PATCH(
           ? body.manufacturing_date
           : owned?.manufacturing_date,
         batch_code: body.batch_code !== undefined ? body.batch_code : owned?.batch_code,
-        requireExpiry: false,
+        name: typeof owned?.name === "string" ? owned.name : "",
+        description: typeof owned?.description === "string" ? owned.description : "",
+        category_change_confirmed: body.confirm_category_change === true
+          || owned?.category_override_confirmed === true,
       });
       if (!validated.ok) {
         return NextResponse.json({ error: validated.error }, { status: 400 });

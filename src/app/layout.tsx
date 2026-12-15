@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart-provider";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   description: "Discounted surplus food from verified sellers — buy before it expires.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"

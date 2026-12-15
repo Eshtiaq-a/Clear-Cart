@@ -39,14 +39,18 @@ export function PriceFairnessPanel({
         ))}
       </ul>
       <div className="price-fairness-meta">
-        <span>Suggested {money(fairness.suggestedPrice)}</span>
+        {fairness.suggestedPrice > 0 ? (
+          <span>Suggested {money(fairness.suggestedPrice)}</span>
+        ) : (
+          <span>No suggested price</span>
+        )}
         <small>
           {fairness.source === "gemini" ? "Gemini narrative + pricing engine" : "Expiry pricing engine"}
           {" · "}
           seller confirmation required
         </small>
       </div>
-      {onUseSuggested && fairness.label !== "blocked" && (
+      {onUseSuggested && fairness.label !== "blocked" && fairness.suggestedPrice > 0 && (
         <button
           className="button button-secondary"
           type="button"

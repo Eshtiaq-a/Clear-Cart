@@ -165,7 +165,10 @@ export default function AdminUsersPage() {
   }
 
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function onSearch(event: FormEvent) {

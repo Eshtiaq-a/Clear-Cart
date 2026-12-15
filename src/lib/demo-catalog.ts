@@ -36,6 +36,8 @@ export function getDemoCatalog(): Product[] {
       ...product,
       expiryDate,
       expiry_date: expiryDate ?? null,
+      // Short demo windows stay purchasable: best-before is not blocked by the COD lead.
+      date_type: expiryDate ? "best_before" : null,
       stockUnit,
       stock_unit: stockUnit,
       demand_level: product.demand_level ?? (product.expiryDate ? "medium" : "high"),

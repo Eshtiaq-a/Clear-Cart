@@ -12,7 +12,7 @@ import {
 import type { StockUnit } from "@/lib/stock-unit";
 
 /** Product-level *potential* food-waste estimate — not a verified measurement. */
-export function VerifiedCo2Impact({
+export function EstimatedCo2Impact({
   category,
   quantity = 1,
   stockUnit,
@@ -56,4 +56,5 @@ export function VerifiedCo2Impact({
 }
 
 /** Prefer this name in new code; alias kept for existing imports. */
-export const EstimatedCo2Impact = VerifiedCo2Impact;
+/** @deprecated Use EstimatedCo2Impact. The figure is an estimate, not a verified measurement. */
+export const VerifiedCo2Impact = EstimatedCo2Impact;

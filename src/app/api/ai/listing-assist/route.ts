@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { assistListing } from "@/lib/ai/listing-assist";
 import { requireApprovedSeller } from "@/lib/authz";
+import { clientRateKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 /** Gemini free-tier can take 15–20s when overloaded. */
 export const maxDuration = 30;
@@ -13,6 +14,8 @@ export async function POST(request: NextRequest) {
     if (!authz.ok) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
+    const limit = rateLimit(clientRateKey(request, `listing-assist:${authz.user.id}`), 12, 60_000);
+    if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
 
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -38,7 +41,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Listing assist error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to generate listing help" },
+      { error: "Unable to generate listing help" },
       { status: 500 },
     );
   }

@@ -115,7 +115,7 @@ export default function AdminAiEvalsPage() {
     };
   }, [applyDashboardPayload]);
 
-  async function triggerEvalRun(executionMode: "auto" | "rules-only") {
+  async function triggerEvalRun(executionMode: "auto" | "rules-only" | "gemini-live") {
     setRunning(true);
     setError("");
     setNotice("");
@@ -234,8 +234,8 @@ export default function AdminAiEvalsPage() {
           <p className="eyebrow">AI Reliability &amp; Quality</p>
           <h1>AI evaluation framework</h1>
           <p>
-            Reproducible benchmark scores, safety gates, regression comparisons, and case-level diagnostics
-            across Listing Assist, Price Fairness, Product Recognition, and Smart Rescue.
+            These scores benchmark the local rules engine unless a run model source is live Gemini.
+            A rules-only score is not Gemini accuracy. Live Gemini runs only when GEMINI_API_KEY is configured; this page does not invent those results.
           </p>
         </div>
         <div className="admin-page-actions">
@@ -251,9 +251,9 @@ export default function AdminAiEvalsPage() {
             type="button"
             className="button button-primary"
             disabled={running}
-            onClick={() => void triggerEvalRun("auto")}
+            onClick={() => void triggerEvalRun("gemini-live")}
           >
-            {running ? "Running…" : "Run production pipeline"}
+            {running ? "Running…" : "Run live Gemini eval"}
           </button>
           {run && (
             <button

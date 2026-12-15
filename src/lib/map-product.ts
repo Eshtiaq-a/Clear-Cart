@@ -36,6 +36,8 @@ export function mapProductRow(row: ProductRow, now = new Date()): Product {
   const dateType = normalizeExpiryDateType(row.date_type);
   const condition = normalizeProductCondition(row.product_condition);
   const transparency = assessExpiryTransparency({
+    name: row.name,
+    description: row.description,
     category: row.category,
     expiry_date: row.expiry_date,
     date_type: dateType,

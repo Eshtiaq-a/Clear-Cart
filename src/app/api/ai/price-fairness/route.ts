@@ -1,5 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
-import { assessPriceFairness } from "@/lib/ai/price-fairness";
+import { assessPriceFairness, buildRuleBasedPriceFairness } from "@/lib/ai/price-fairness";
+import { requireAuthenticated } from "@/lib/authz";
+import { clientRateKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 /** Keep parity with listing-assist under free-tier Gemini latency. */
 export const maxDuration = 30;
@@ -10,6 +12,13 @@ export async function POST(request: NextRequest) {
     // Left intentionally unauthenticated so product detail pages can show fairness
     // to shoppers; listing-assist remains seller-gated.
     await connection();
+    const authz = await requireAuthenticated();
+    const limit = rateLimit(
+      clientRateKey(request, authz.ok ? `price-fairness:${authz.user.id}` : "price-fairness"),
+      authz.ok ? 20 : 40,
+      60_000,
+    );
+    if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "Product";
     const originalPrice = Number(body?.original_price);
@@ -22,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Discounted price is required." }, { status: 400 });
     }
 
-    const result = await assessPriceFairness({
+    const input = {
       name,
       category: typeof body.category === "string" ? body.category : undefined,
       original_price: originalPrice,
@@ -34,13 +43,17 @@ export async function POST(request: NextRequest) {
       price_floor: body.price_floor === "" || body.price_floor == null
         ? null
         : Number(body.price_floor),
-    });
+    };
+    // Shoppers get the deterministic verdict. Only a signed-in user can spend a Gemini call.
+    const result = authz.ok
+      ? await assessPriceFairness(input)
+      : buildRuleBasedPriceFairness(input);
 
     return NextResponse.json(result);
   } catch (error) {
     console.error("Price fairness error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to check price fairness" },
+      { error: "Unable to check price fairness" },
       { status: 500 },
     );
   }

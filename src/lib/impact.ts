@@ -33,7 +33,7 @@ export const FAO_FOOD_WASTE_CO2E_PER_KG = FOOD_WASTE_CO2E_PER_KG;
 export const ESTIMATED_FOOD_PIECE_KG = 0.5;
 
 export const IMPACT_ESTIMATE_CITATION =
-  `Illustrative estimate: ~${FOOD_WASTE_CO2E_PER_KG} kg CO₂e per kg estimated food waste. Not independently verified.`;
+  `Illustrative estimate: ~${FOOD_WASTE_CO2E_PER_KG} kg CO₂e per kg estimated food waste, in the range of FAO's global food-wastage footprint (about 2.5 kg CO₂e/kg) and below Too Good To Go's 2.7 kg factor. Not a Bangladesh-specific measurement and not independently verified.`;
 
 /** @deprecated Prefer IMPACT_ESTIMATE_CITATION — does not claim FAO verification. */
 export const FAO_CO2_CITATION = IMPACT_ESTIMATE_CITATION;

@@ -61,8 +61,8 @@ describe("listing quality checklist", () => {
       date_type: "best_before",
       image_url: "https://example.com/juice.jpg",
     });
-    assert.equal(report.readyToPublish, true);
-    assert.ok(report.items.some((item) => item.id === "unsupported_claims" && !item.ok));
+    assert.equal(report.readyToPublish, false);
+    assert.ok(report.items.some((item) => item.id === "unsupported_claims" && !item.ok && item.severity === "required"));
     assert.equal("score" in report, false);
   });
 

@@ -1,37 +1,85 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MarketplaceShell } from "@/components/page-shell";
 import { useCart } from "@/components/cart-provider";
 import { calculateCartTotals } from "@/lib/cart";
-import { DELIVERY_LEAD_DAYS, expiresBeforeDelivery } from "@/lib/expiry";
+import { DELIVERY_LEAD_DAYS } from "@/lib/expiry";
+import { assessExpiryTransparency } from "@/lib/expiry-transparency";
+import { validateDeliveryDetails } from "@/lib/checkout-details";
 import { productRepository } from "@/lib/products";
+import type { Product } from "@/data/products";
+
+function lineIsUnsellable(product: Product): boolean {
+  return !assessExpiryTransparency({
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    expiry_date: product.expiry_date ?? product.expiryDate ?? null,
+    date_type: product.date_type ?? null,
+  }).isPurchasable;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
   const [isPlacing, setIsPlacing] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState<"details" | "review">("details");
+  const [deliveryName, setDeliveryName] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setIdempotencyKey(crypto.randomUUID());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const { items, clearCart } = useCart();
   const totals = calculateCartTotals(items);
 
   const blockedLines = useMemo(
     () =>
-      totals.lines.filter(({ product }) =>
-        expiresBeforeDelivery(product.expiry_date ?? product.expiryDate ?? null),
-      ),
+      totals.lines.filter(({ product }) => lineIsUnsellable(product)),
     [totals.lines],
   );
   const checkoutBlocked = blockedLines.length > 0;
 
-  async function placeOrder(event: React.FormEvent<HTMLFormElement>) {
+  function reviewOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!items.length || checkoutBlocked || isPlacing) return;
+    setError("");
+    const delivery = validateDeliveryDetails({
+      name: deliveryName,
+      phone: deliveryPhone,
+      address: deliveryAddress,
+    });
+    if (!delivery.ok) {
+      setError(delivery.error);
+      return;
+    }
+    setDeliveryName(delivery.value.name);
+    setDeliveryPhone(delivery.value.phone);
+    setDeliveryAddress(delivery.value.address);
+    setStep("review");
+  }
+
+  async function placeOrder() {
+    if (!items.length || checkoutBlocked || isPlacing || step !== "review" || !idempotencyKey) return;
     setError("");
     setIsPlacing(true);
     try {
-      const response = await fetch("/api/checkout", { method: "POST" });
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idempotency_key: idempotencyKey,
+          delivery_name: deliveryName,
+          delivery_phone: deliveryPhone,
+          delivery_address: deliveryAddress,
+        }),
+      });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error || "Unable to place order");
@@ -59,12 +107,38 @@ export default function CheckoutPage() {
           <h1>Confirm your order</h1>
           <p>
             Clear Cart uses cash on delivery. Estimated delivery is about {DELIVERY_LEAD_DAYS} days.
-            Items that would expire before then cannot be ordered.
+            Items that fail the expiry rules (past a labelled date, or a use-by date inside the delivery window) cannot be ordered.
           </p>
         </div>
-        <form className="checkout-card" onSubmit={placeOrder}>
+        <form className="checkout-card" onSubmit={step === "details" ? reviewOrder : (event) => { event.preventDefault(); void placeOrder(); }}>
           {totals.lines.length ? (
             <>
+              <div className="checkout-payment" aria-label="Delivery details">
+                <strong>Delivery details</strong>
+                {step === "details" ? (
+                  <>
+                    <label>
+                      Recipient name
+                      <input required value={deliveryName} onChange={(event) => setDeliveryName(event.target.value)} autoComplete="name" />
+                    </label>
+                    <label>
+                      Mobile number
+                      <input required value={deliveryPhone} onChange={(event) => setDeliveryPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" />
+                    </label>
+                    <label>
+                      Address
+                      <textarea required value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} autoComplete="street-address" rows={3} placeholder="House, road, area, city" />
+                    </label>
+                  </>
+                ) : (
+                  <div className="payment-option">
+                    <span className="payment-option-title">{deliveryName} · {deliveryPhone}</span>
+                    <span>{deliveryAddress}</span>
+                    <button className="button button-secondary" type="button" onClick={() => setStep("details")}>Edit details</button>
+                  </div>
+                )}
+              </div>
+
               <div className="checkout-payment" aria-label="Payment method">
                 <strong>Payment method</strong>
                 <div className="payment-option">
@@ -76,14 +150,12 @@ export default function CheckoutPage() {
               <div className="checkout-summary" aria-label="Checkout totals">
                 <strong className="checkout-summary-heading">Items</strong>
                 {totals.lines.map(({ product, quantity }) => {
-                  const blocked = expiresBeforeDelivery(
-                    product.expiry_date ?? product.expiryDate ?? null,
-                  );
+                  const blocked = lineIsUnsellable(product);
                   return (
                     <p key={product.id} className={blocked ? "checkout-line-blocked" : undefined}>
                       <span>
                         {product.name} × {quantity}
-                        {blocked ? " — expires before delivery" : ""}
+                        {blocked ? " — not eligible for sale" : ""}
                       </span>
                       <b>{productRepository.formatPrice(product.currentPrice * quantity)}</b>
                     </p>
@@ -108,7 +180,7 @@ export default function CheckoutPage() {
               {checkoutBlocked && (
                 <p className="auth-error" role="alert">
                   Remove {blockedLines.map((line) => line.product.name).join(", ")} from your cart —{" "}
-                  {blockedLines.length === 1 ? "it expires" : "they expire"} before estimated delivery.
+                  {blockedLines.length === 1 ? "it is" : "they are"} not eligible for sale under the expiry rules.
                   {" "}
                   <Link href="/cart">Return to cart</Link>
                 </p>
@@ -119,7 +191,7 @@ export default function CheckoutPage() {
                 type="submit"
                 disabled={isPlacing || checkoutBlocked}
               >
-                {isPlacing ? "Placing order…" : "Place cash-on-delivery order"}
+                {isPlacing ? "Placing order…" : step === "details" ? "Review order" : "Place cash-on-delivery order"}
               </button>
               <p className="checkout-reassure">
                 Placing an order creates a COD request. You are not charged online.

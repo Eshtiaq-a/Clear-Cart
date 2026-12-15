@@ -12,8 +12,8 @@ export function RecentlyViewed({ currentId }: { currentId: string }) {
     let active = true;
     const ids = getRecentlyViewed().filter((id) => id !== currentId).slice(0, 4);
     if (!ids.length) {
-      setProducts([]);
-      return;
+      const timer = window.setTimeout(() => setProducts([]), 0);
+      return () => window.clearTimeout(timer);
     }
 
     async function load() {

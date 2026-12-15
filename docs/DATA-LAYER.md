@@ -36,7 +36,7 @@ Home “impact” stats are a **catalog pulse** from currently listed products (
 
 ## Checkout safety
 
-`place_cod_order()` rejects items whose `expiry_date` is before `current_date + 2` (COD delivery lead). The checkout UI enforces the same rule client-side.
+`place_cod_order()` (migration 014) uses the Asia/Dhaka calendar and the same best-before versus use-by rule as `assessExpiryTransparency` in `src/lib/expiry-transparency.ts`. Use-by dates inside the two-day delivery window are rejected. A best-before date is rejected only once that labelled day has passed. The function also requires a delivery name, Bangladesh mobile number, and address, and it locks the cart so a repeated checkout key does not create a second order. Apply `migrations/014_sellability_checkout_integrity.sql` and then `migrations/015_product_event_dedupe.sql` on the live database. Do not edit migrations 001–013.
 
 ## Frontend guidance
 
