@@ -15,6 +15,10 @@ export { isPublicCatalogProduct } from "@/lib/public-catalog-guards";
 
 const CATALOG_TIMEOUT_MS = 8_000;
 
+function demoCatalogAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.CLEAR_CART_DISABLE_DEMO !== "1";
+}
+
 function demoCatalog(category?: string | null): PublicCatalogResult {
   const products = (category
     ? getDemoProductsByCategory(category)
@@ -46,7 +50,7 @@ export async function getPublicCatalog(options?: {
   limit?: number;
 }): Promise<PublicCatalogResult> {
   const category = options?.category?.trim() || null;
-  const limit = Math.min(100, Math.max(1, options?.limit ?? 100));
+  const limit = Math.min(201, Math.max(1, options?.limit ?? 100));
 
   try {
     const { url, anonKey } = getPublicSupabaseConfig();
@@ -86,6 +90,9 @@ export async function getPublicCatalog(options?: {
             "Supabase products list error — falling back to demo catalog:",
             primaryError,
           );
+          if (!demoCatalogAllowed()) {
+            return { products: [], source: "supabase", error: "Live catalog unavailable." };
+          }
           return {
             ...demoCatalog(category),
             error: "Live catalog unavailable; showing fallback inventory.",
@@ -97,6 +104,9 @@ export async function getPublicCatalog(options?: {
           "Supabase products list timed out — falling back to demo catalog:",
           fallbackError,
         );
+        if (!demoCatalogAllowed()) {
+          return { products: [], source: "supabase", error: "Live catalog timed out." };
+        }
         return {
           ...demoCatalog(category),
           error: "Live catalog timed out; showing fallback inventory.",
@@ -109,13 +119,16 @@ export async function getPublicCatalog(options?: {
       .map((row) => mapProductRow(row))
       .filter((product) => isPublicCatalogProduct(product));
 
-    if (products.length === 0) {
+    if (products.length === 0 && demoCatalogAllowed()) {
       return demoCatalog(category);
     }
 
     return { products, source: "supabase" };
   } catch (error) {
     console.error("Unexpected products list error — falling back to demo catalog:", error);
+    if (!demoCatalogAllowed()) {
+      return { products: [], source: "supabase", error: "Unable to reach the live catalog." };
+    }
     return {
       ...demoCatalog(category),
       error: "Unable to reach the live catalog; showing fallback inventory.",

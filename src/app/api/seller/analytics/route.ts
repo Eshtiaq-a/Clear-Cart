@@ -163,6 +163,10 @@ export async function GET(request: NextRequest) {
       const soldAt = order && typeof order === "object" && "created_at" in order
         ? String((order as { created_at?: string }).created_at || "")
         : "";
+      const status = order && typeof order === "object" && "status" in order
+        ? String((order as { status?: string }).status || "")
+        : "";
+      if (status !== "confirmed" && status !== "delivered") return [];
       if (!soldAt || !row.product_id || !row.order_id) return [];
       const meta = productMeta.get(row.product_id);
       return [{

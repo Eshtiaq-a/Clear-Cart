@@ -6,6 +6,7 @@ import { marketplaceCategories } from "@/data/categories";
 import type { ProductCategory } from "@/data/products";
 import type { Product } from "@/data/products";
 import { productRepository } from "@/lib/products";
+import { textMatchesQuery } from "@/lib/search-text";
 import { ProductGrid } from "./page-shell";
 
 type SortOption = "recommended" | "price-low" | "price-high" | "discount" | "newest";
@@ -61,12 +62,13 @@ export function SearchResults() {
   };
   let products = [...catalog];
   if (filters.query) {
-    const normalizedQuery = filters.query.toLowerCase();
     products = products.filter((product) =>
-      [product.name, product.description, product.category, product.brand]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedQuery),
+      textMatchesQuery(
+        filters.query,
+        [product.name, product.nameBn, product.description, product.category, product.brand, ...(product.keywords ?? [])]
+          .filter(Boolean)
+          .join(" "),
+      ),
     );
   }
   if (filters.category !== "All") {

@@ -41,11 +41,13 @@ export async function GET(
     }
 
     if (!data) {
-      const demo = getDemoProductById(id);
-      if (demo) {
-        return NextResponse.json(demo, {
-          headers: { "x-lastcall-catalog": "demo-seed" },
-        });
+      if (process.env.NODE_ENV !== "production") {
+        const demo = getDemoProductById(id);
+        if (demo) {
+          return NextResponse.json(demo, {
+            headers: { "x-lastcall-catalog": "demo-seed" },
+          });
+        }
       }
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
