@@ -7,7 +7,13 @@ export function calculateCartTotals(items: readonly CartItem[]) {
   const lines = items.flatMap((item) => {
     const product = item.product;
     if (!product) return [];
-    return [{ product, quantity: Math.max(1, Math.floor(item.quantity)) }];
+    const unit = product.stock_unit ?? product.stockUnit;
+    const raw = Number(item.quantity);
+    const quantity = unit === "kg"
+      ? Math.round(raw * 100) / 100
+      : Math.floor(raw);
+    if (!(quantity > 0)) return [];
+    return [{ product, quantity }];
   });
   const originalTotal = lines.reduce((sum, line) => sum + line.product.originalPrice * line.quantity, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.product.currentPrice * line.quantity, 0);

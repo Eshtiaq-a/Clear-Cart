@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
+import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 
 const MAX_CART_LINE_QUANTITY = 100;
 
@@ -7,7 +8,7 @@ export async function GET() {
   try {
     const authz = await requireAuthenticated();
     if (!authz.ok) {
-      return NextResponse.json({ error: authz.error }, { status: authz.status });
+      return NextResponse.json([]);
     }
 
     const { data, error } = await authz.supabase
@@ -63,17 +64,27 @@ export async function POST(request: NextRequest) {
       : "";
     const quantity = Number((body as { quantity?: unknown }).quantity);
 
-    if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0) {
       return NextResponse.json({ error: "Valid product_id and quantity are required" }, { status: 400 });
     }
     if (quantity > MAX_CART_LINE_QUANTITY) {
       return NextResponse.json({ error: "Quantity is too large" }, { status: 400 });
     }
 
-    let product: { id: string; stock: number | string; deleted_at?: string | null } | null = null;
+    let product: {
+      id: string;
+      stock: number | string;
+      stock_unit?: string | null;
+      deleted_at?: string | null;
+      name?: string | null;
+      description?: string | null;
+      category?: string | null;
+      expiry_date?: string | null;
+      date_type?: string | null;
+    } | null = null;
     const withDeleted = await authz.supabase
       .from("products")
-      .select("id, stock, deleted_at")
+      .select("id, stock, stock_unit, deleted_at, name, description, category, expiry_date, date_type")
       .eq("id", productId)
       .maybeSingle();
 
@@ -95,7 +106,21 @@ export async function POST(request: NextRequest) {
     if (!product || product.deleted_at) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
-    if (Number(product.stock) < quantity) {
+    const unit = product.stock_unit === "kg" ? "kg" : "piece";
+    const normalizedQuantity = unit === "kg" ? Math.round(quantity * 100) / 100 : quantity;
+    if (unit === "piece" && !Number.isInteger(normalizedQuantity)) {
+      return NextResponse.json({ error: "Piece quantities must be whole numbers" }, { status: 400 });
+    }
+    if (!assessExpiryTransparency({
+      name: product.name,
+      description: product.description,
+      category: product.category,
+      expiry_date: product.expiry_date,
+      date_type: product.date_type,
+    }).isPurchasable) {
+      return NextResponse.json({ error: "This product is not eligible for sale" }, { status: 400 });
+    }
+    if (Number(product.stock) < normalizedQuantity) {
       return NextResponse.json({ error: "Requested quantity exceeds available stock" }, { status: 400 });
     }
 
@@ -107,8 +132,8 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     const nextQuantity = existing
-      ? Number(existing.quantity) + quantity
-      : quantity;
+      ? Number(existing.quantity) + normalizedQuantity
+      : normalizedQuantity;
 
     if (nextQuantity > Number(product.stock) || nextQuantity > MAX_CART_LINE_QUANTITY) {
       return NextResponse.json({ error: "Requested quantity exceeds available stock" }, { status: 400 });
@@ -124,7 +149,7 @@ export async function POST(request: NextRequest) {
           .single()
       : await authz.supabase
           .from("cart_items")
-          .insert({ user_id: authz.user.id, product_id: productId, quantity })
+          .insert({ user_id: authz.user.id, product_id: productId, quantity: normalizedQuantity })
           .select("id, product_id, quantity")
           .single();
 

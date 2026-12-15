@@ -97,7 +97,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!product.id || product.status === "sold-out" || product.remainingStock <= 0) {
         throw new Error("This product is unavailable.");
       }
-      const safeQuantity = Math.max(1, Math.min(product.remainingStock, Math.floor(quantity)));
+      const unit = product.stock_unit ?? product.stockUnit;
+      const safeQuantity = unit === "kg"
+        ? Math.min(product.remainingStock, Math.round(Math.max(quantity, 0.01) * 100) / 100)
+        : Math.max(1, Math.min(product.remainingStock, Math.floor(quantity)));
       const response = await fetch("/api/cart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -1,15 +1,37 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
+import { validateDeliveryDetails } from "@/lib/checkout-details";
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const authz = await requireAuthenticated();
     if (!authz.ok) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
+    const body = await request.json().catch(() => null);
+    const delivery = validateDeliveryDetails({
+      name: body?.delivery_name,
+      phone: body?.delivery_phone,
+      address: body?.delivery_address,
+    });
+    if (!delivery.ok) {
+      return NextResponse.json({ error: delivery.error }, { status: 400 });
+    }
+    const idempotencyKey = typeof body?.idempotency_key === "string"
+      ? body.idempotency_key.trim().slice(0, 80)
+      : "";
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: "Missing checkout confirmation key." }, { status: 400 });
+    }
+
     const { data: orderId, error: checkoutError } = await authz.supabase
-      .rpc("place_cod_order");
+      .rpc("place_cod_order", {
+        p_idempotency_key: idempotencyKey,
+        p_delivery_name: delivery.value.name,
+        p_delivery_phone: delivery.value.phone,
+        p_delivery_address: delivery.value.address,
+      });
 
     if (checkoutError) {
       console.error("Checkout RPC error:", checkoutError);
@@ -19,7 +41,7 @@ export async function POST() {
       }
       // Surface known business errors; hide unexpected DB internals.
       const safe =
-        /cart is empty|no longer available|left in stock|expires before|cannot be ordered/i.test(
+        /cart is empty|no longer available|left in stock|expires before|cannot be ordered|not eligible for sale|not available for purchase|delivery address|mobile number|receiving the order/i.test(
           message,
         )
           ? message
