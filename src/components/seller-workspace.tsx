@@ -11,6 +11,7 @@ import type { ListingAssistResult } from "@/lib/ai/listing-assist";
 import type { PriceFairnessResult } from "@/lib/ai/price-fairness";
 import type { ProductRecognitionResult } from "@/lib/ai/product-recognition";
 import { getCategoryExpiryPolicy } from "@/lib/expiry-transparency";
+import { decideExpiryRequirement } from "@/lib/food-signals";
 import { assessListingQuality } from "@/lib/listing-quality";
 import { computeSuggestedPrice } from "@/lib/pricing";
 import {
@@ -28,7 +29,14 @@ import {
   normalizeStockUnit,
   type StockUnit,
 } from "@/lib/stock-unit";
+import { applyFairnessResult, beginFairnessRequest, type FairnessView } from "@/lib/seller-fairness-state";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+function modelSourceLabel(source: string, vision = false): string {
+  if (source === "nvidia") return vision ? "NVIDIA NIM vision" : "NVIDIA NIM";
+  if (source === "gemini") return vision ? "Gemini vision" : "Gemini";
+  return vision ? "Rules fallback" : "Local rules";
+}
 
 type SellerProduct = {
   id: string;
@@ -69,7 +77,11 @@ export function SellerWorkspace({
   const [listingAssist, setListingAssist] = useState<ListingAssistResult | null>(null);
   const [recognition, setRecognition] = useState<ProductRecognitionResult | null>(null);
   const [fairness, setFairness] = useState<PriceFairnessResult | null>(null);
-  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+  const fairnessView = useRef<FairnessView<PriceFairnessResult>>({ generation: 0, result: null });
+  const [aiProvider, setAiProvider] = useState<{
+    provider: "nvidia" | "gemini" | "rules";
+    textModel: string | null;
+  } | null>(null);
   const [showListingPreview, setShowListingPreview] = useState(false);
   const [analyticsProduct, setAnalyticsProduct] = useState<{ id: string; name: string } | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -125,10 +137,16 @@ export function SellerWorkspace({
         const response = await fetch("/api/ai/status");
         const body = await response.json().catch(() => null);
         if (!cancelled) {
-          setGeminiConfigured(Boolean(body?.geminiConfigured));
+          const provider = body?.provider === "nvidia" || body?.provider === "gemini" || body?.provider === "rules"
+            ? body.provider
+            : "rules";
+          setAiProvider({
+            provider,
+            textModel: typeof body?.textModel === "string" ? body.textModel : null,
+          });
         }
       } catch {
-        if (!cancelled) setGeminiConfigured(false);
+        if (!cancelled) setAiProvider({ provider: "rules", textModel: null });
       }
     })();
     return () => {
@@ -258,10 +276,10 @@ export function SellerWorkspace({
       }));
       setShowListingPreview(true);
       setSuccess(
-        assist.source === "gemini"
-          ? "AI listing draft filled with Gemini. Review and edit before publishing."
-          : (assist.fallbackReason
-            || "AI listing draft filled with local engine (Gemini not active)."),
+        assist.source === "rules"
+          ? (assist.fallbackReason
+            || "AI listing draft filled with local rules (no model provider active).")
+          : `AI listing draft filled with ${modelSourceLabel(assist.source)}. Review and edit before publishing.`,
       );
     } catch (caughtError) {
       console.error("Listing assist error:", caughtError);
@@ -317,9 +335,9 @@ export function SellerWorkspace({
           : (result.suggested_category || current.category),
       }));
       setSuccess(
-        result.source === "gemini"
-          ? "Image/category suggestions ready — review before publishing."
-          : (result.fallbackReason || "Category suggested from text rules."),
+        result.source === "rules"
+          ? (result.fallbackReason || "Category suggested from text rules.")
+          : `Image/category suggestions from ${modelSourceLabel(result.source, true)} — review before publishing.`,
       );
     } catch (caughtError) {
       console.error("Product recognition error:", caughtError);
@@ -332,55 +350,81 @@ export function SellerWorkspace({
   useEffect(() => {
     const originalPrice = Number(form.original_price);
     const priceFloor = form.price_floor.trim() === "" ? 0 : Number(form.price_floor);
-    if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !form.expiry_date || form.stock === "") {
-      const timer = window.setTimeout(() => setFairness(null), 0);
-      return () => window.clearTimeout(timer);
-    }
-
     const draftDiscounted = form.discounted_price.trim() === ""
       ? null
       : Number(form.discounted_price);
-    if (draftDiscounted !== null && (!Number.isFinite(draftDiscounted) || draftDiscounted < 0)) {
-      const timer = window.setTimeout(() => setFairness(null), 0);
+    const invalidPrice = !Number.isFinite(originalPrice) || originalPrice <= 0 || form.stock === "";
+    const invalidDiscount = draftDiscounted !== null && (!Number.isFinite(draftDiscounted) || draftDiscounted < 0);
+    const needsExpiry = decideExpiryRequirement({
+      name: form.name,
+      description: form.description,
+      category: form.category,
+    }).expiryRequired;
+    const nextView = beginFairnessRequest(fairnessView.current);
+    fairnessView.current = nextView;
+    const generation = nextView.generation;
+
+    if (invalidPrice || invalidDiscount || (needsExpiry && !form.expiry_date)) {
+      const timer = window.setTimeout(() => {
+        if (fairnessView.current.generation !== generation) return;
+        setFairness(null);
+      }, 0);
       return () => window.clearTimeout(timer);
     }
 
     const provisionalPrice = draftDiscounted ?? computeSuggestedPrice({
       original_price: originalPrice,
-      expiry_date: form.expiry_date,
+      expiry_date: form.expiry_date || null,
+      category: form.category,
+      name: form.name,
+      date_type: form.date_type,
       demand_level: form.demand_level,
       stock: Number(form.stock),
       price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
     }).suggestedPrice;
 
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch("/api/ai/price-fairness", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: form.name.trim() || "Draft product",
-            category: form.category.trim(),
-            original_price: originalPrice,
-            discounted_price: provisionalPrice,
-            expiry_date: form.expiry_date,
-            date_type: form.date_type,
-            demand_level: form.demand_level,
-            stock: form.stock,
-            price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
-          }),
-        });
-        if (!response.ok) return;
-        const body = await response.json() as PriceFairnessResult;
-        setFairness(body);
-      } catch (caughtError) {
-        console.warn("Price fairness check skipped:", caughtError);
-      }
+    const clearTimer = window.setTimeout(() => {
+      if (fairnessView.current.generation !== generation) return;
+      setFairness(null);
+    }, 0);
+
+    const fetchTimer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await fetch("/api/ai/price-fairness", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: form.name.trim() || "Draft product",
+              category: form.category.trim(),
+              original_price: originalPrice,
+              discounted_price: provisionalPrice,
+              expiry_date: form.expiry_date || null,
+              date_type: form.date_type,
+              demand_level: form.demand_level,
+              stock: form.stock,
+              price_floor: Number.isFinite(priceFloor) ? priceFloor : 0,
+            }),
+          });
+          if (!response.ok) return;
+          const body = await response.json() as PriceFairnessResult;
+          const applied = applyFairnessResult(fairnessView.current, generation, body);
+          if (applied === fairnessView.current) return;
+          fairnessView.current = applied;
+          setFairness(body);
+        } catch (caughtError) {
+          console.warn("Price fairness check skipped:", caughtError);
+        }
+      })();
     }, 800);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(clearTimer);
+      window.clearTimeout(fetchTimer);
+    };
   }, [
     form.name,
+    form.description,
     form.category,
     form.original_price,
     form.discounted_price,
@@ -658,12 +702,14 @@ export function SellerWorkspace({
               fill expiry transparency fields from the package label, then publish.
             </p>
             <p className="seller-ai-status">
-              Gemini status:{" "}
-              {geminiConfigured == null
+              AI provider:{" "}
+              {aiProvider == null
                 ? "Checking…"
-                : geminiConfigured
-                  ? "Connected on this server (falls back to local rules if busy)."
-                  : "Not configured — local rule engine still drafts listings. Add GEMINI_API_KEY in deployment secrets for vision + richer drafts."}
+                : aiProvider.provider === "nvidia"
+                  ? `NVIDIA NIM (${aiProvider.textModel ?? "text model"}). Gemini is used only if NIM fails and GEMINI_API_KEY is set.`
+                  : aiProvider.provider === "gemini"
+                    ? `Gemini (${aiProvider.textModel ?? "gemini"}). Set NVIDIA_API_KEY to prefer NVIDIA NIM.`
+                    : "Local rules. Set NVIDIA_API_KEY in Vercel Project Settings → Environment Variables (Production and Preview) or in .env.local. GEMINI_API_KEY is the fallback."}
             </p>
             <p className="seller-ai-guardrails">
               Guardrails: AI never invents expiry dates or food-safety conclusions. Pricing suggestions are expiry/stock heuristics — confirm before publishing. Enter use-by / best-before from the package label.
@@ -703,10 +749,10 @@ export function SellerWorkspace({
                 <strong>
                   AI description assist
                   <span className="seller-ai-source">
-                    {listingAssist.source === "gemini" ? "Gemini" : "Local AI engine"}
+                    {modelSourceLabel(listingAssist.source)}
                   </span>
                 </strong>
-                {listingAssist.source !== "gemini" && listingAssist.fallbackReason && (
+                {listingAssist.source === "rules" && listingAssist.fallbackReason && (
                   <p className="seller-ai-fallback">{listingAssist.fallbackReason}</p>
                 )}
                 {listingAssist.quality_flags.length > 0 ? (
@@ -728,7 +774,7 @@ export function SellerWorkspace({
                 <strong>
                   Image / category assistance
                   <span className="seller-ai-source">
-                    {recognition.source === "gemini" ? "Gemini vision" : "Rules fallback"}
+                    {modelSourceLabel(recognition.source, true)}
                   </span>
                 </strong>
                 {recognition.fallbackReason && (
