@@ -3939,3 +3939,130 @@ input:focus-visible {
   margin-top: 2px;
   width: auto !important;
 }
+
+/* ---- Custom BDT Smart Basket Builder (Hero & Rescue AI Chatbot) ---- */
+.hero-smart-basket-builder {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+}
+.hero-budget-stepper {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+.hero-budget-step-btn {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.95rem;
+  font-weight: 700;
+  height: 28px;
+  justify-content: center;
+  line-height: 1;
+  width: 28px;
+}
+.hero-budget-step-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.hero-budget-input-wrap {
+  align-items: center;
+  background: rgba(10, 33, 27, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  color: #ffffff;
+  display: inline-flex;
+  font-size: 0.9rem;
+  font-weight: 700;
+  gap: 2px;
+  padding: 4px 10px;
+}
+.hero-budget-input-wrap input {
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  outline: none;
+  width: 64px;
+}
+.cc-chatbot-budget-bar {
+  align-items: center;
+  background: var(--mint);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 7px 12px;
+}
+.cc-budget-label {
+  color: var(--forest);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.cc-budget-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cc-budget-input {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.8rem;
+  font-weight: 700;
+  gap: 2px;
+  padding: 2px 8px;
+}
+.cc-budget-input input {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+  width: 54px;
+}
+.cc-budget-preset {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--forest);
+  cursor: pointer;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 3px 7px;
+}
+.cc-budget-preset.active,
+.cc-budget-preset:hover:not(:disabled) {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #ffffff;
+}
+.cc-budget-build-btn {
+  background: var(--forest);
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+.cc-budget-build-btn:disabled {
+  opacity: 0.55;
+}

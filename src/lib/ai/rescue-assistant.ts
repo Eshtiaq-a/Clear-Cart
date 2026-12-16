@@ -189,7 +189,7 @@ export function buildSmartRescueBasket(
 
   // Pass 1: diversify across top distinct products first
   for (const entry of scored) {
-    if (lines.length >= 5) break;
+    if (lines.length >= 8) break;
     if (entry.card.currentPrice <= remaining && entry.card.remainingStock >= 1) {
       const savingsPerUnit = Math.max(0, entry.card.originalPrice - entry.card.currentPrice);
       lines.push({
@@ -202,14 +202,19 @@ export function buildSmartRescueBasket(
     }
   }
 
-  // Pass 2: top up quantity (up to 2 per item) if budget still allows and stock permits
-  for (const line of lines) {
-    const maxWhole = Math.floor(line.product.remainingStock);
-    if (line.quantity < Math.min(2, maxWhole) && line.product.currentPrice <= remaining) {
-      line.quantity += 1;
-      line.lineTotal += line.product.currentPrice;
-      line.lineSavings += Math.max(0, line.product.originalPrice - line.product.currentPrice);
-      remaining -= line.product.currentPrice;
+  // Pass 2: top up quantities proportionally for larger custom budgets while stock permits
+  let toppedUp = true;
+  while (toppedUp && remaining > 0) {
+    toppedUp = false;
+    for (const line of lines) {
+      const maxWhole = Math.floor(line.product.remainingStock);
+      if (line.quantity < Math.min(5, maxWhole) && line.product.currentPrice <= remaining) {
+        line.quantity += 1;
+        line.lineTotal += line.product.currentPrice;
+        line.lineSavings += Math.max(0, line.product.originalPrice - line.product.currentPrice);
+        remaining -= line.product.currentPrice;
+        toppedUp = true;
+      }
     }
   }
 
@@ -275,14 +280,14 @@ function detectIntent(message: string): { intent: RescueChatIntent; budget: numb
 function defaultSuggestions(locale: ChatLocale): string[] {
   return locale === "bn"
     ? [
-        "৳৪০০ বাজেটে গ্রোসারি বাস্কেট সাজিয়ে দাও",
         "৪৮ ঘণ্টার মধ্যে মেয়াদ শেষ হবে এমন ডিল",
+        "আজকের সবচেয়ে বেশি ছাড়ের পণ্য",
         "ফ্রি স্টোর পিকআপ বনাম ক্যাশ অন ডেলিভারি",
         "মেয়াদ ও খাদ্য নিরাপত্তা নিয়ম কী?",
       ]
     : [
-        "Build a ৳400 grocery rescue basket",
         "Show deals expiring within 48h",
+        "Biggest clearance discounts today",
         "Free store pickup vs Cash on Delivery",
         "How does expiry safety work?",
       ];

@@ -66,19 +66,20 @@ export function AiChatbot() {
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
   const [basketAdded, setBasketAdded] = useState(false);
+  const [customBudget, setCustomBudget] = useState("500");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const starterChips =
     locale === "bn"
       ? [
-          "৳৪০০ বাজেটে গ্রোসারি বাস্কেট সাজিয়ে দাও",
           "৪৮ ঘণ্টার মধ্যে মেয়াদ শেষ হবে এমন ডিল",
+          "আজকের সবচেয়ে বেশি ছাড়ের পণ্য",
           "ফ্রি স্টোর পিকআপ বনাম COD",
           "মেয়াদ ও খাদ্য নিরাপত্তা নিয়ম কী?",
         ]
       : [
-          "Build a ৳400 grocery rescue basket",
           "Deals expiring within 48h",
+          "Biggest clearance discounts today",
           "Free store pickup vs COD",
           "How does expiry safety work?",
         ];
@@ -175,8 +176,11 @@ export function AiChatbot() {
 
   useEffect(() => {
     function handleOpenEvent(event: Event) {
-      const custom = event as CustomEvent<{ prompt?: string }>;
+      const custom = event as CustomEvent<{ prompt?: string; budgetBdt?: number }>;
       setOpen(true);
+      if (typeof custom.detail?.budgetBdt === "number" && Number.isFinite(custom.detail.budgetBdt)) {
+        setCustomBudget(String(Math.max(50, Math.min(50_000, Math.round(custom.detail.budgetBdt)))));
+      }
       if (custom.detail?.prompt) {
         void sendMessage(custom.detail.prompt);
       }
@@ -184,6 +188,17 @@ export function AiChatbot() {
     window.addEventListener("clearcart:open-copilot", handleOpenEvent);
     return () => window.removeEventListener("clearcart:open-copilot", handleOpenEvent);
   }, [sendMessage]);
+
+  function onBuildCustomBasket(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amount = Math.max(50, Math.min(50_000, Math.round(Number(customBudget) || 500)));
+    setCustomBudget(String(amount));
+    const prompt =
+      locale === "bn"
+        ? `৳${amount} বাজেটে গ্রোসারি বাস্কেট সাজিয়ে দাও`
+        : `Build a ৳${amount} grocery rescue basket`;
+    void sendMessage(prompt);
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -361,6 +376,60 @@ export function AiChatbot() {
             )}
           </div>
 
+          <form
+            className="cc-chatbot-budget-bar"
+            onSubmit={onBuildCustomBasket}
+            aria-label="Build custom BDT grocery rescue basket"
+          >
+            <span className="cc-budget-label">
+              🧺 {locale === "bn" ? "কাস্টম বাজেট:" : "Basket budget:"}
+            </span>
+            <div className="cc-budget-controls">
+              <label className="cc-budget-input">
+                <span aria-hidden="true">৳</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={50}
+                  max={50000}
+                  step={10}
+                  value={customBudget}
+                  onChange={(event) => setCustomBudget(event.target.value)}
+                  aria-label="Custom basket budget in BDT"
+                />
+              </label>
+              {[250, 500, 1000].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={
+                    Number(customBudget) === preset
+                      ? "cc-budget-preset active"
+                      : "cc-budget-preset"
+                  }
+                  disabled={loading}
+                  onClick={() => {
+                    setCustomBudget(String(preset));
+                    void sendMessage(
+                      locale === "bn"
+                        ? `৳${preset} বাজেটে গ্রোসারি বাস্কেট সাজিয়ে দাও`
+                        : `Build a ৳${preset} grocery rescue basket`,
+                    );
+                  }}
+                >
+                  ৳{preset}
+                </button>
+              ))}
+              <button
+                type="submit"
+                className="cc-budget-build-btn"
+                disabled={loading}
+              >
+                {locale === "bn" ? "বাস্কেট গড়ুন" : "Build"}
+              </button>
+            </div>
+          </form>
+
           <div className="cc-chatbot-chips" aria-label="Suggested prompts">
             {suggestions.slice(0, 3).map((chip) => (
               <button
@@ -381,8 +450,8 @@ export function AiChatbot() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 locale === "bn"
-                  ? "যেমন: ৳৪০০ বাজেটে গ্রোসারি দাও…"
-                  : "Ask for deals, a ৳400 basket, or safety rules…"
+                  ? "যেমন: ৳৬৫০ বাজেটে গ্রোসারি দাও…"
+                  : "Ask for deals, any custom ৳ basket, or safety rules…"
               }
               aria-label="Ask Clear Cart AI"
               maxLength={400}
