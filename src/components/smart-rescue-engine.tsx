@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchInstantJson, readInstantCache, writeInstantCache } from "@/lib/instant-cache";
 import { resolveProductImageUrl } from "@/lib/product-image";
 import {
   rescueRiskLabel,
@@ -58,26 +59,29 @@ export function SmartRescueEngine({
 }: {
   onPriceApplied?: () => void;
 }) {
-  const [loading, setLoading] = useState(true);
+  const initialReport = readInstantCache<RescueApiResponse>("/api/seller/rescue");
+  const [loading, setLoading] = useState(() => initialReport === null);
   const [error, setError] = useState("");
-  const [report, setReport] = useState<RescueApiResponse | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [report, setReport] = useState<RescueApiResponse | null>(() => initialReport);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => initialReport?.recommendations?.[0]?.productId ?? null,
+  );
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(() => readIgnoredIds());
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState("");
   const [filter, setFilter] = useState<"attention" | "all">("attention");
 
-  const loadRescue = useCallback(async () => {
-    // Yield so callers inside effects do not set state synchronously in the effect body.
+  const loadRescue = useCallback(async (silent = false) => {
     await Promise.resolve();
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     setError("");
     try {
-      const response = await fetch("/api/seller/rescue");
-      const body = await response.json().catch(() => null) as RescueApiResponse | null;
-      if (!response.ok) {
-        throw new Error(body?.error || "Unable to load Smart Rescue Engine");
-      }
+      const body = await fetchInstantJson<RescueApiResponse>("/api/seller/rescue", {
+        force: silent,
+      });
+      writeInstantCache("/api/seller/rescue", body);
       setReport(body);
       const firstAttention = body?.recommendations?.find((item) =>
         item.riskLevel === "critical"
@@ -90,7 +94,7 @@ export function SmartRescueEngine({
       setSelectedId((current) => current ?? firstAttention?.productId ?? body?.recommendations?.[0]?.productId ?? null);
     } catch (caughtError) {
       console.error("Smart Rescue load error:", caughtError);
-      setReport(null);
+      if (!silent) setReport(null);
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load Smart Rescue Engine");
     } finally {
       setLoading(false);
@@ -100,13 +104,13 @@ export function SmartRescueEngine({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      await loadRescue();
+      await loadRescue(initialReport !== null);
       if (cancelled) return;
     })();
     return () => {
       cancelled = true;
     };
-  }, [loadRescue]);
+  }, [initialReport, loadRescue]);
 
   const visibleRecommendations = useMemo(() => {
     const rows = report?.recommendations ?? [];
@@ -162,7 +166,7 @@ export function SmartRescueEngine({
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to record pledge");
       setActionMessage(`Donation pledged. Receipt ${body?.receipt_code}. Stock updated.`);
-      await loadRescue();
+      await loadRescue(true);
       onPriceApplied?.();
     } catch (caughtError) {
       setActionMessage(caughtError instanceof Error ? caughtError.message : "Unable to record pledge");
@@ -201,7 +205,7 @@ export function SmartRescueEngine({
         throw new Error(body?.error || "Unable to update product price");
       }
       setActionMessage(`Updated “${item.productName}” to ৳${validation.nextPrice}.`);
-      await loadRescue();
+      await loadRescue(true);
       onPriceApplied?.();
     } catch (caughtError) {
       console.error("Smart Rescue apply error:", caughtError);
@@ -226,8 +230,8 @@ export function SmartRescueEngine({
             history. Nothing changes until you confirm.
           </p>
         </div>
-        <button type="button" className="button button-secondary" onClick={() => void loadRescue()} disabled={loading}>
-          {loading ? "Analyzing…" : "Re-analyze inventory"}
+        <button type="button" className="button button-secondary" onClick={() => void loadRescue(Boolean(report))} disabled={loading}>
+          {loading && !report ? "Analyzing…" : "Re-analyze inventory"}
         </button>
       </div>
 

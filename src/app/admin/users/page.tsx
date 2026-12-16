@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { fetchInstantJson, readInstantCache, writeInstantCache } from "@/lib/instant-cache";
 
 type UserRow = {
   id: string;
@@ -30,37 +31,55 @@ type UserDetail = {
   reviews_note?: string;
 };
 
+type UsersApiPayload = {
+  items?: UserRow[];
+  viewer?: { admin_role?: string | null };
+  hint?: string;
+};
+
 export default function AdminUsersPage() {
-  const [items, setItems] = useState<UserRow[]>([]);
+  const initialUsers = readInstantCache<UsersApiPayload>("/api/admin/users?");
+  const [items, setItems] = useState<UserRow[]>(() => initialUsers?.items ?? []);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [registeredFrom, setRegisteredFrom] = useState("");
   const [registeredTo, setRegisteredTo] = useState("");
-  const [viewerRole, setViewerRole] = useState<string | null>(null);
+  const [viewerRole, setViewerRole] = useState<string | null>(
+    () => initialUsers?.viewer?.admin_role ?? null,
+  );
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [hint, setHint] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [hint, setHint] = useState(() =>
+    typeof initialUsers?.hint === "string" ? initialUsers.hint : "",
+  );
+  const [loading, setLoading] = useState(() => initialUsers === null);
   const [detail, setDetail] = useState<UserDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
   const [flagReason, setFlagReason] = useState("");
 
-  async function load(nextRole = role, nextStatus = status, nextQ = q) {
-    setLoading(true);
+  async function load(nextRole = role, nextStatus = status, nextQ = q, silent = false) {
+    const params = new URLSearchParams();
+    if (nextRole) params.set("role", nextRole);
+    if (nextStatus) params.set("status", nextStatus);
+    if (nextQ) params.set("q", nextQ);
+    if (registeredFrom) params.set("registered_from", registeredFrom);
+    if (registeredTo) params.set("registered_to", registeredTo);
+    const url = `/api/admin/users?${params.toString()}`;
+    const cached = readInstantCache<UsersApiPayload>(url);
+    if (cached) {
+      setItems(cached.items ?? []);
+      setViewerRole(cached.viewer?.admin_role ?? null);
+      setHint(typeof cached.hint === "string" ? cached.hint : "");
+      setLoading(false);
+    } else if (!silent && items.length === 0) {
+      setLoading(true);
+    }
     setError("");
     try {
-      const params = new URLSearchParams();
-      if (nextRole) params.set("role", nextRole);
-      if (nextStatus) params.set("status", nextStatus);
-      if (nextQ) params.set("q", nextQ);
-      if (registeredFrom) params.set("registered_from", registeredFrom);
-      if (registeredTo) params.set("registered_to", registeredTo);
-      const response = await fetch(`/api/admin/users?${params.toString()}`);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || "Unable to load users");
+      const body = await fetchInstantJson<UsersApiPayload>(url, { force: silent });
       setItems(body.items ?? []);
       setViewerRole(body.viewer?.admin_role ?? null);
       setHint(typeof body.hint === "string" ? body.hint : "");
@@ -103,8 +122,15 @@ export default function AdminUsersPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to update account");
       setSuccess(`Account marked as ${nextStatus}.`);
+      setItems((prev) => {
+        const next = prev.map((u) =>
+          u.id === detail.profile.id ? { ...u, account_status: nextStatus } : u,
+        );
+        writeInstantCache("/api/admin/users?", { items: next, viewer: { admin_role: viewerRole }, hint });
+        return next;
+      });
       await openUser(detail.profile.id);
-      await load();
+      void load(role, status, q, true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update account");
     } finally {
@@ -130,8 +156,9 @@ export default function AdminUsersPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to update flags");
       setSuccess(flagged ? "Account flagged." : "Notes/flags saved.");
+      setItems((prev) => prev.map((u) => (u.id === detail.profile.id ? { ...u, flagged } : u)));
       await openUser(detail.profile.id);
-      await load();
+      void load(role, status, q, true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update flags");
     } finally {
@@ -156,7 +183,7 @@ export default function AdminUsersPage() {
       if (!response.ok) throw new Error(body?.error || "Unable to update admin role");
       setSuccess(nextRole === "none" ? "Admin access revoked." : `User is now ${nextRole.replace("_", " ")}.`);
       await openUser(detail.profile.id);
-      await load();
+      void load(role, status, q, true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update admin role");
     } finally {
@@ -166,9 +193,10 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load();
+      void load(role, status, q, initialUsers !== null);
     }, 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function onSearch(event: FormEvent) {
@@ -212,8 +240,8 @@ export default function AdminUsersPage() {
       {success && <p className="cart-confirmation" role="status">{success}</p>}
       {hint && <p className="admin-hint" role="status">{hint}</p>}
 
-      {loading ? (
-        <div className="admin-empty">Loading users…</div>
+      {loading && items.length === 0 ? (
+        <div className="motion-skeleton" style={{ height: 220 }} aria-busy="true" />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">

@@ -33,6 +33,7 @@ import {
   type StockUnit,
 } from "@/lib/stock-unit";
 import { applyFairnessResult, beginFairnessRequest, type FairnessView } from "@/lib/seller-fairness-state";
+import { prefetchInstantJson, readInstantCache, writeInstantCache } from "@/lib/instant-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function modelSourceLabel(source: string, vision = false): string {
@@ -127,17 +128,26 @@ export function SellerWorkspace({
     batch_code: "",
   });
   const [savingRestockId, setSavingRestockId] = useState<string | null>(null);
-  const [ordersCache, setOrdersCache] = useState<SellerOrdersPayload | null>(null);
+  const [ordersCache, setOrdersCache] = useState<SellerOrdersPayload | null>(() =>
+    readInstantCache<SellerOrdersPayload>("/api/seller/orders"),
+  );
 
   useEffect(() => {
     if (!isSeller) return;
     let cancelled = false;
+    // Warm Smart Rescue and Analytics tabs in parallel so switching Seller Hub tabs is 0ms instant
+    prefetchInstantJson([
+      "/api/seller/rescue",
+      "/api/seller/analytics?days=30",
+      "/api/seller/analytics?days=7",
+    ]);
     void (async () => {
       try {
         const res = await fetch("/api/seller/orders", { cache: "no-store" });
         if (!res.ok) return;
         const body = (await res.json().catch(() => null)) as SellerOrdersPayload | null;
         if (!cancelled && body && Array.isArray(body.orders)) {
+          writeInstantCache("/api/seller/orders", body);
           setOrdersCache(body);
         }
       } catch {

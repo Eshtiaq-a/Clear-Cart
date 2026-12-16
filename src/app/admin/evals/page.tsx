@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchInstantJson, readInstantCache, writeInstantCache } from "@/lib/instant-cache";
 import type {
   EvalRunArtifact,
   HumanReviewRecord,
@@ -42,11 +43,19 @@ function pct(val: number): string {
 }
 
 export default function AdminAiEvalsPage() {
-  const [payload, setPayload] = useState<DashboardPayload | null>(null);
-  const [selectedRunId, setSelectedRunId] = useState<string>("");
+  const initialEvals = readInstantCache<DashboardPayload>("/api/admin/evals");
+  const [payload, setPayload] = useState<DashboardPayload | null>(() => initialEvals);
+  const [selectedRunId, setSelectedRunId] = useState<string>(
+    () => initialEvals?.activeRun.runId ?? "",
+  );
   const [filterStatus, setFilterStatus] = useState<"all" | "failed" | "passed">("all");
-  const [selectedCaseId, setSelectedCaseId] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [selectedCaseId, setSelectedCaseId] = useState<string>(
+    () =>
+      initialEvals?.activeRun.results.find((r) => !r.passed)?.testId ??
+      initialEvals?.activeRun.results[0]?.testId ??
+      "",
+  );
+  const [loading, setLoading] = useState(() => initialEvals === null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -71,36 +80,32 @@ export default function AdminAiEvalsPage() {
   }, []);
 
   const loadDashboard = useCallback(
-    async (runId?: string) => {
-      setLoading(true);
+    async (runId?: string, silent = false) => {
+      if (!silent && !payload) setLoading(true);
       setError("");
       try {
         const qs = runId ? `?runId=${encodeURIComponent(runId)}` : "";
-        const response = await fetch(`/api/admin/evals${qs}`);
-        const body = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(body?.error || "Unable to load AI evaluations");
+        const url = `/api/admin/evals${qs}`;
+        const body = await fetchInstantJson<DashboardPayload>(url, { force: true });
+        if (!runId) {
+          writeInstantCache("/api/admin/evals", body);
         }
-        applyDashboardPayload(body as DashboardPayload);
+        applyDashboardPayload(body);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Unable to load AI evaluations");
       } finally {
         setLoading(false);
       }
     },
-    [applyDashboardPayload],
+    [applyDashboardPayload, payload],
   );
 
   useEffect(() => {
     let active = true;
     async function initialLoad() {
       try {
-        const response = await fetch("/api/admin/evals");
-        const body = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(body?.error || "Unable to load AI evaluations");
-        }
-        if (active) applyDashboardPayload(body as DashboardPayload);
+        const body = await fetchInstantJson<DashboardPayload>("/api/admin/evals");
+        if (active) applyDashboardPayload(body);
       } catch (caught) {
         if (active) {
           setError(caught instanceof Error ? caught.message : "Unable to load AI evaluations");
@@ -268,11 +273,11 @@ export default function AdminAiEvalsPage() {
         </div>
       </header>
 
-      {loading && <div className="admin-empty">Loading AI evaluation telemetry…</div>}
+      {loading && !run && <div className="motion-skeleton" style={{ height: 200 }} aria-busy="true" />}
       {error && <div className="admin-empty" role="alert">{error}</div>}
       {notice && <p className="admin-hint">{notice}</p>}
 
-      {run && agg && !loading && (
+      {run && agg && (
         <>
           <div className="admin-toolbar">
             <span>

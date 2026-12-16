@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { readInstantCache, writeInstantCache } from "@/lib/instant-cache";
 import type { SellerOrdersSummary, SellerOrderView } from "@/lib/seller-orders";
 
 export type SellerOrdersPayload = {
@@ -54,8 +55,10 @@ export function SellerOrdersPanel({
   onDataChange?: (payload: SellerOrdersPayload) => void;
   onStockRestored?: () => void;
 } = {}) {
-  const [data, setData] = useState<SellerOrdersPayload | null>(initialData);
-  const [loading, setLoading] = useState<boolean>(initialData === null);
+  const resolvedInitial =
+    initialData ?? readInstantCache<SellerOrdersPayload>("/api/seller/orders");
+  const [data, setData] = useState<SellerOrdersPayload | null>(() => resolvedInitial);
+  const [loading, setLoading] = useState<boolean>(() => resolvedInitial === null);
   const [filter, setFilter] = useState<"all" | "action" | "pickup" | "cancelled">("all");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export function SellerOrdersPanel({
           throw new Error(body?.error || "Unable to load incoming orders");
         }
         setData(body);
+        writeInstantCache("/api/seller/orders", body);
         onDataChange?.(body);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to load incoming orders");
@@ -141,6 +145,7 @@ export function SellerOrdersPanel({
         summary: recomputeSummary(nextOrders),
       };
       setData(optimisticPayload);
+      writeInstantCache("/api/seller/orders", optimisticPayload);
       onDataChange?.(optimisticPayload);
     }
 

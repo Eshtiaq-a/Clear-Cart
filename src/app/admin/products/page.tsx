@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { fetchInstantJson, invalidateInstantCachePrefix, readInstantCache } from "@/lib/instant-cache";
 
 type ProductRow = {
   id: string;
@@ -19,24 +20,32 @@ type ProductRow = {
 };
 
 export default function AdminProductsPage() {
-  const [items, setItems] = useState<ProductRow[]>([]);
+  const initialProds = readInstantCache<{ items?: ProductRow[] }>(
+    "/api/admin/products?includeDeleted=1",
+  );
+  const [items, setItems] = useState<ProductRow[]>(() => initialProds?.items ?? []);
   const [q, setQ] = useState("");
   const [includeDeleted, setIncludeDeleted] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialProds === null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (includeDeleted) params.set("includeDeleted", "1");
+    const url = `/api/admin/products?${params.toString()}`;
+    const cached = readInstantCache<{ items?: ProductRow[] }>(url);
+    if (cached) {
+      setItems(cached.items ?? []);
+      setLoading(false);
+    } else if (!silent && items.length === 0) {
+      setLoading(true);
+    }
     setError("");
     try {
-      const params = new URLSearchParams();
-      if (q) params.set("q", q);
-      if (includeDeleted) params.set("includeDeleted", "1");
-      const response = await fetch(`/api/admin/products?${params.toString()}`);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || "Unable to load products");
+      const body = await fetchInstantJson<{ items?: ProductRow[] }>(url, { force: silent });
       setItems(body.items ?? []);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to load products");
@@ -47,9 +56,10 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load();
+      void load(initialProds !== null);
     }, 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function onSearch(event: FormEvent) {
@@ -72,7 +82,15 @@ export default function AdminProductsPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to update product");
       setSuccess(action === "archive" ? "Product archived." : "Product restored.");
-      await load();
+      setItems((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? { ...p, deleted_at: action === "archive" ? new Date().toISOString() : null }
+            : p,
+        ),
+      );
+      invalidateInstantCachePrefix("/api/admin/products");
+      void load(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update product");
     } finally {
@@ -106,8 +124,8 @@ export default function AdminProductsPage() {
       {error && <p className="auth-error" role="alert">{error}</p>}
       {success && <p className="cart-confirmation" role="status">{success}</p>}
 
-      {loading ? (
-        <div className="admin-empty">Loading products…</div>
+      {loading && items.length === 0 ? (
+        <div className="motion-skeleton" style={{ height: 220 }} aria-busy="true" />
       ) : items.length === 0 ? (
         <div className="admin-empty">No products found.</div>
       ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { fetchInstantJson, invalidateInstantCachePrefix, readInstantCache } from "@/lib/instant-cache";
 
 type AdminRow = {
   id: string;
@@ -12,22 +13,28 @@ type AdminRow = {
 };
 
 export default function AdminTeamPage() {
-  const [items, setItems] = useState<AdminRow[]>([]);
-  const [viewerRole, setViewerRole] = useState<string | null>(null);
+  const initialAdmins = readInstantCache<{ items?: AdminRow[]; viewer?: { admin_role?: string | null } }>(
+    "/api/admin/admins",
+  );
+  const [items, setItems] = useState<AdminRow[]>(() => initialAdmins?.items ?? []);
+  const [viewerRole, setViewerRole] = useState<string | null>(
+    () => initialAdmins?.viewer?.admin_role ?? null,
+  );
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "super_admin">("admin");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialAdmins === null);
   const [busy, setBusy] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent && items.length === 0) setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/admins");
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || "Unable to load admins");
+      const body = await fetchInstantJson<{
+        items?: AdminRow[];
+        viewer?: { admin_role?: string | null };
+      }>("/api/admin/admins", { force: silent });
       setItems(body.items ?? []);
       setViewerRole(body.viewer?.admin_role ?? null);
     } catch (caught) {
@@ -39,9 +46,10 @@ export default function AdminTeamPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load();
+      void load(initialAdmins !== null);
     }, 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function onAdd(event: FormEvent) {
@@ -62,7 +70,8 @@ export default function AdminTeamPage() {
       if (!response.ok) throw new Error(body?.error || "Unable to add admin");
       setSuccess(`${email} is now ${role === "super_admin" ? "a Super Admin" : "an Admin"}.`);
       setEmail("");
-      await load();
+      invalidateInstantCachePrefix("/api/admin/");
+      void load(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to add admin");
     } finally {
@@ -84,7 +93,9 @@ export default function AdminTeamPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to revoke admin");
       setSuccess("Admin access revoked.");
-      await load();
+      setItems((prev) => prev.filter((item) => item.id !== userId));
+      invalidateInstantCachePrefix("/api/admin/");
+      void load(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to revoke admin");
     } finally {
@@ -134,8 +145,8 @@ export default function AdminTeamPage() {
         </form>
       )}
 
-      {loading ? (
-        <div className="admin-empty">Loading admin team…</div>
+      {loading && items.length === 0 ? (
+        <div className="motion-skeleton" style={{ height: 180 }} aria-busy="true" />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">

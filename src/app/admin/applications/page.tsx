@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { fetchInstantJson, invalidateInstantCachePrefix, readInstantCache } from "@/lib/instant-cache";
 
 type Application = {
   id: string;
@@ -19,26 +20,34 @@ type Application = {
 };
 
 export default function AdminApplicationsPage() {
-  const [items, setItems] = useState<Application[]>([]);
+  const initialApps = readInstantCache<{ items?: Application[] }>(
+    "/api/admin/applications?status=pending",
+  );
+  const [items, setItems] = useState<Application[]>(() => initialApps?.items ?? []);
   const [status, setStatus] = useState("pending");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Application | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialApps === null);
   const [busy, setBusy] = useState(false);
 
-  async function load(nextStatus = status, nextQ = q) {
-    setLoading(true);
+  async function load(nextStatus = status, nextQ = q, silent = false) {
+    const params = new URLSearchParams();
+    if (nextStatus) params.set("status", nextStatus);
+    if (nextQ) params.set("q", nextQ);
+    const url = `/api/admin/applications?${params.toString()}`;
+    const cached = readInstantCache<{ items?: Application[] }>(url);
+    if (cached) {
+      setItems(cached.items ?? []);
+      setLoading(false);
+    } else if (!silent && items.length === 0) {
+      setLoading(true);
+    }
     setError("");
     try {
-      const params = new URLSearchParams();
-      if (nextStatus) params.set("status", nextStatus);
-      if (nextQ) params.set("q", nextQ);
-      const response = await fetch(`/api/admin/applications?${params.toString()}`);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || "Unable to load applications");
+      const body = await fetchInstantJson<{ items?: Application[] }>(url, { force: silent });
       setItems(body.items ?? []);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to load applications");
@@ -49,9 +58,10 @@ export default function AdminApplicationsPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load();
+      void load(status, q, initialApps !== null);
     }, 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function review(decision: "approved" | "rejected") {
@@ -71,9 +81,16 @@ export default function AdminApplicationsPage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Unable to review application");
       setSuccess(decision === "approved" ? "Application approved." : "Application rejected.");
+      const reviewedId = selected.id;
+      setItems((prev) =>
+        status === "pending"
+          ? prev.filter((item) => item.id !== reviewedId)
+          : prev.map((item) => (item.id === reviewedId ? { ...item, status: decision } : item)),
+      );
+      invalidateInstantCachePrefix("/api/admin/");
       setSelected(null);
       setRejectionReason("");
-      await load();
+      void load(status, q, true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to review application");
     } finally {
@@ -114,8 +131,8 @@ export default function AdminApplicationsPage() {
       {error && <p className="auth-error" role="alert">{error}</p>}
       {success && <p className="cart-confirmation" role="status">{success}</p>}
 
-      {loading ? (
-        <div className="admin-empty">Loading applications…</div>
+      {loading && items.length === 0 ? (
+        <div className="motion-skeleton" style={{ height: 180 }} aria-busy="true" />
       ) : items.length === 0 ? (
         <div className="admin-empty">No applications match this filter.</div>
       ) : (

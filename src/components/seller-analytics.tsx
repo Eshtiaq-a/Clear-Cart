@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { fetchInstantJson, readInstantCache } from "@/lib/instant-cache";
 import type {
   SellerAnalyticsRange,
   SellerAnalyticsResult,
@@ -105,28 +106,36 @@ function SalesChart({ series }: { series: SellerAnalyticsResult["series"] }) {
 
 export function SellerAnalyticsPanel() {
   const [rangeDays, setRangeDays] = useState<SellerAnalyticsRange>(30);
-  const [analytics, setAnalytics] = useState<SellerAnalyticsResult>(() => emptySellerAnalytics(30));
-  const [isLoading, setIsLoading] = useState(true);
+  const initialAnalytics = readInstantCache<SellerAnalyticsResult>(
+    "/api/seller/analytics?days=30",
+  );
+  const [analytics, setAnalytics] = useState<SellerAnalyticsResult>(
+    () => initialAnalytics ?? emptySellerAnalytics(30),
+  );
+  const [isLoading, setIsLoading] = useState(() => initialAnalytics === null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setIsLoading(true);
+      const url = `/api/seller/analytics?days=${rangeDays}`;
+      const cached = readInstantCache<SellerAnalyticsResult>(url);
+      if (cached && !cancelled) {
+        setAnalytics(cached);
+        setIsLoading(false);
+      }
       setError("");
       try {
-        const response = await fetch(`/api/seller/analytics?days=${rangeDays}`);
-        const body = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(body?.error || "Unable to load sales analytics");
-        }
+        const body = await fetchInstantJson<SellerAnalyticsResult>(url);
         if (!cancelled) {
-          setAnalytics(body as SellerAnalyticsResult);
+          setAnalytics(body);
         }
       } catch (caughtError) {
         if (!cancelled) {
           setError(caughtError instanceof Error ? caughtError.message : "Unable to load sales analytics");
-          setAnalytics(emptySellerAnalytics(rangeDays));
+          if (!cached) {
+            setAnalytics(emptySellerAnalytics(rangeDays));
+          }
         }
       } finally {
         if (!cancelled) setIsLoading(false);

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { fetchInstantJson, readInstantCache } from "@/lib/instant-cache";
 
 type Overview = {
   range: { key: string; label: string; from: string; to: string };
@@ -208,25 +209,29 @@ export default function AdminOverviewPage() {
   const [range, setRange] = useState("30d");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [data, setData] = useState<Overview | null>(null);
+  const initialCache = readInstantCache<Overview>("/api/admin/overview?range=30d");
+  const [data, setData] = useState<Overview | null>(() => initialCache);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialCache === null);
 
   useEffect(() => {
     let active = true;
     async function load() {
-      setLoading(true);
+      const params = new URLSearchParams({ range });
+      if (range === "custom") {
+        if (customFrom) params.set("from", customFrom);
+        if (customTo) params.set("to", customTo);
+      }
+      const url = `/api/admin/overview?${params.toString()}`;
+      const cached = readInstantCache<Overview>(url);
+      if (cached && active) {
+        setData(cached);
+        setLoading(false);
+      }
       setError("");
       try {
-        const params = new URLSearchParams({ range });
-        if (range === "custom") {
-          if (customFrom) params.set("from", customFrom);
-          if (customTo) params.set("to", customTo);
-        }
-        const response = await fetch(`/api/admin/overview?${params.toString()}`);
-        const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(body?.error || "Unable to load overview");
-        if (active) setData(body as Overview);
+        const body = await fetchInstantJson<Overview>(url);
+        if (active) setData(body);
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : "Unable to load overview");
       } finally {
@@ -309,11 +314,17 @@ export default function AdminOverviewPage() {
         )}
       </div>
 
-      {loading && <div className="admin-empty">Loading marketplace metrics…</div>}
+      {loading && !data && (
+        <div className="admin-metric-grid admin-metric-grid-dense" aria-busy="true">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="motion-skeleton" style={{ height: 74 }} />
+          ))}
+        </div>
+      )}
       {error && <div className="admin-empty" role="alert">{error}</div>}
       {data?.hint && <p className="admin-hint">{data.hint}</p>}
 
-      {data && !loading && (
+      {data && (
         <>
           <p className="admin-muted">{data.range.label}</p>
           <div className="admin-metric-grid admin-metric-grid-dense">

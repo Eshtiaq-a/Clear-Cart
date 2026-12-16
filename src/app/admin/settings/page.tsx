@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { permissionsForRole, type AdminPermission } from "@/lib/admin-permissions";
+import { fetchInstantJson, readInstantCache } from "@/lib/instant-cache";
 
 const LABELS: Record<AdminPermission, string> = {
   analytics: "Analytics",
@@ -18,15 +19,18 @@ const LABELS: Record<AdminPermission, string> = {
 };
 
 export default function AdminSettingsPage() {
-  const [role, setRole] = useState<string | null>(null);
+  const cachedAdmins = readInstantCache<{ viewer?: { admin_role?: string | null } }>(
+    "/api/admin/admins",
+  );
+  const [role, setRole] = useState<string | null>(() => cachedAdmins?.viewer?.admin_role ?? null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     async function load() {
       try {
-        const response = await fetch("/api/admin/admins");
-        const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(body?.error || "Unable to load role");
+        const body = await fetchInstantJson<{ viewer?: { admin_role?: string | null } }>(
+          "/api/admin/admins",
+        );
         setRole(body.viewer?.admin_role ?? null);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Unable to load settings");
