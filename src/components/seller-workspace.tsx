@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { PriceFairnessPanel } from "@/components/price-fairness-panel";
 import { SellerAnalyticsPanel } from "@/components/seller-analytics";
 import { SellerBulkImportPanel } from "@/components/seller-bulk-import";
-import { SellerOrdersPanel } from "@/components/seller-orders-panel";
+import { SellerOrdersPanel, type SellerOrdersPayload } from "@/components/seller-orders-panel";
 import { ProductAnalyticsModal } from "@/components/product-analytics-modal";
 import { SmartRescueEngine } from "@/components/smart-rescue-engine";
 import { marketplaceCategories } from "@/data/categories";
@@ -127,6 +127,27 @@ export function SellerWorkspace({
     batch_code: "",
   });
   const [savingRestockId, setSavingRestockId] = useState<string | null>(null);
+  const [ordersCache, setOrdersCache] = useState<SellerOrdersPayload | null>(null);
+
+  useEffect(() => {
+    if (!isSeller) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/seller/orders", { cache: "no-store" });
+        if (!res.ok) return;
+        const body = (await res.json().catch(() => null)) as SellerOrdersPayload | null;
+        if (!cancelled && body && Array.isArray(body.orders)) {
+          setOrdersCache(body);
+        }
+      } catch {
+        // Non-fatal background prefetch
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSeller]);
 
   async function loadProducts() {
     try {
@@ -844,13 +865,44 @@ export function SellerWorkspace({
             </div>
           </div>
 
+          {ordersCache &&
+            ordersCache.summary.pendingCount + ordersCache.summary.confirmedCount > 0 &&
+            activeTab !== "orders" && (
+              <div className="seller-dispatch-banner" role="region" aria-label="Orders awaiting dispatch">
+                <div>
+                  <strong>
+                    🚚 {ordersCache.summary.pendingCount + ordersCache.summary.confirmedCount} customer{" "}
+                    {ordersCache.summary.pendingCount + ordersCache.summary.confirmedCount === 1
+                      ? "order awaits"
+                      : "orders await"}{" "}
+                    dispatch
+                  </strong>
+                  <span>
+                    View buyer contact numbers, delivery addresses, and confirm, deliver, or cancel orders directly.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setActiveTab("orders")}
+                >
+                  Open Orders & Dispatch →
+                </button>
+              </div>
+            )}
+
           <nav className="seller-tabs" role="tablist" aria-label="Seller workspace sections">
             {(
               [
                 ["create", "✦ Quick List & 1-Snap AI"],
                 ["inventory", `📦 Inventory (${totalProducts})`],
                 ["bulk", "📑 Bulk CSV Import"],
-                ["orders", "🧾 Incoming Orders"],
+                [
+                  "orders",
+                  ordersCache
+                    ? `🧾 Orders & Dispatch (${ordersCache.summary.pendingCount + ordersCache.summary.confirmedCount})`
+                    : "🧾 Orders & Dispatch",
+                ],
                 ["rescue", `🚨 Smart Rescue (${inventoryRisk.atRiskCount})`],
                 ["analytics", "📈 Analytics"],
               ] as const
@@ -877,7 +929,16 @@ export function SellerWorkspace({
             />
           )}
 
-          {activeTab === "orders" && <SellerOrdersPanel />}
+          {activeTab === "orders" && (
+            <SellerOrdersPanel
+              initialData={ordersCache}
+              onDataChange={(payload) => setOrdersCache(payload)}
+              onStockRestored={() => {
+                void loadProducts();
+                router.refresh();
+              }}
+            />
+          )}
 
           {activeTab === "analytics" && <SellerAnalyticsPanel />}
 

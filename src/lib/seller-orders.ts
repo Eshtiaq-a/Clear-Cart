@@ -25,6 +25,7 @@ export type SellerOrderView = {
   recipientPhone: string;
   deliverySummary: string;
   sellerSubtotal: number;
+  isMultiSeller: boolean;
   canUpdateStatus: boolean;
   lines: Array<{
     id: string;
@@ -41,6 +42,7 @@ export type SellerOrdersSummary = {
   pendingCount: number;
   confirmedCount: number;
   deliveredCount: number;
+  cancelledCount: number;
   grossRevenue: number;
 };
 
@@ -65,7 +67,7 @@ export function derivePickupCode(orderId: string, address?: string | null): {
   return {
     mode: "cod",
     code: null,
-    cleanAddress: raw || "Cash on delivery address on file",
+    cleanAddress: raw || "Delivery address on file",
   };
 }
 
@@ -91,7 +93,6 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
     let entry = grouped.get(row.order_id);
     if (!entry) {
       const parsed = derivePickupCode(row.order_id, row.delivery_address);
-      const isCancelled = row.order_status === "cancelled";
       entry = {
         orderId: row.order_id,
         shortRef: `#${row.order_id.slice(0, 8).toUpperCase()}`,
@@ -99,12 +100,11 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
         createdAt: row.order_created_at || "",
         fulfillmentMode: parsed.mode,
         pickupCode: parsed.code,
-        recipientName: (row.delivery_name ?? "").trim() || "Clear Cart Shopper",
-        recipientPhone: isCancelled
-          ? "Hidden (cancelled)"
-          : (row.delivery_phone ?? "").trim() || "—",
-        deliverySummary: isCancelled ? "Order cancelled" : parsed.cleanAddress,
+        recipientName: (row.delivery_name ?? "").trim() || "Clear Cart Customer",
+        recipientPhone: (row.delivery_phone ?? "").trim() || "Not provided",
+        deliverySummary: parsed.cleanAddress,
         sellerSubtotal: 0,
+        isMultiSeller: false,
         canUpdateStatus: false,
         lines: [],
       };
@@ -126,11 +126,12 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
   const orders = [...grouped.values()].map((order) => {
     const sellerCount = lineCountByOrder.get(order.orderId) ?? order.lines.length;
     const totalCount = totalOrderLinesHint.get(order.orderId) ?? sellerCount;
-    const exclusive = sellerCount >= totalCount;
+    const isMultiSeller = sellerCount < totalCount;
     const actionable = order.status === "pending" || order.status === "confirmed";
     return {
       ...order,
-      canUpdateStatus: exclusive && actionable,
+      isMultiSeller,
+      canUpdateStatus: actionable,
     };
   });
 
@@ -139,6 +140,7 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
   let pendingCount = 0;
   let confirmedCount = 0;
   let deliveredCount = 0;
+  let cancelledCount = 0;
   let grossRevenue = 0;
 
   for (const order of orders) {
@@ -149,6 +151,8 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
     } else if (order.status === "delivered") {
       deliveredCount += 1;
       grossRevenue += order.sellerSubtotal;
+    } else if (order.status === "cancelled") {
+      cancelledCount += 1;
     }
   }
 
@@ -158,6 +162,7 @@ export function aggregateSellerOrders(rows: readonly SellerOrderLineInput[]): {
       pendingCount,
       confirmedCount,
       deliveredCount,
+      cancelledCount,
       grossRevenue: Math.round(grossRevenue),
     },
   };
