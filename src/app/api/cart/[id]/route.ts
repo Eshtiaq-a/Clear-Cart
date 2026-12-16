@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
+import { isValidStockQuantity } from "@/lib/stock-unit";
 
 const MAX_CART_LINE_QUANTITY = 100;
 
@@ -15,11 +16,13 @@ export async function PATCH(
     }
 
     const body = await request.json().catch(() => null);
-    const quantity = Number(body && typeof body === "object" ? (body as { quantity?: unknown }).quantity : NaN);
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      return NextResponse.json({ error: "Quantity must be a positive whole number" }, { status: 400 });
+    const rawQuantity = Number(
+      body && typeof body === "object" ? (body as { quantity?: unknown }).quantity : NaN,
+    );
+    if (!Number.isFinite(rawQuantity) || rawQuantity <= 0) {
+      return NextResponse.json({ error: "Quantity must be greater than 0" }, { status: 400 });
     }
-    if (quantity > MAX_CART_LINE_QUANTITY) {
+    if (rawQuantity > MAX_CART_LINE_QUANTITY) {
       return NextResponse.json({ error: "Quantity is too large" }, { status: 400 });
     }
 
@@ -37,10 +40,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Cart item not found" }, { status: 404 });
     }
 
-    let product: { stock: number | string; deleted_at?: string | null } | null = null;
+    let product: { stock: number | string; stock_unit?: string | null; deleted_at?: string | null } | null = null;
     const withDeleted = await authz.supabase
       .from("products")
-      .select("stock, deleted_at")
+      .select("stock, stock_unit, deleted_at")
       .eq("id", item.product_id)
       .maybeSingle();
     if (withDeleted.error) {
@@ -56,6 +59,20 @@ export async function PATCH(
       product = legacy.data;
     } else {
       product = withDeleted.data;
+    }
+
+    const unit = product?.stock_unit === "kg" ? "kg" : "piece";
+    const quantity = unit === "kg" ? Math.round(rawQuantity * 100) / 100 : rawQuantity;
+    if (!isValidStockQuantity(quantity, unit)) {
+      return NextResponse.json(
+        {
+          error:
+            unit === "kg"
+              ? "Quantity in kg supports up to 2 decimal places"
+              : "Quantity must be a positive whole number",
+        },
+        { status: 400 },
+      );
     }
 
     if (!product || product.deleted_at || quantity > Number(product.stock)) {

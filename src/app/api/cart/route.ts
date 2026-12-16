@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { requireAuthenticated } from "@/lib/authz";
+import { isServerCartRowSellable, type ServerCartRow } from "@/lib/cart-reconcile";
 import { assessExpiryTransparency } from "@/lib/expiry-transparency";
 
 const MAX_CART_LINE_QUANTITY = 100;
@@ -9,8 +10,6 @@ function emptyCart() {
 }
 
 export async function GET() {
-  // Dynamic on purpose. A prerendered cookies() failure was being cached as
-  // 500 {"error":"Unable to load cart"} and served to every logged-out visitor.
   try {
     await connection();
   } catch (error) {
@@ -22,7 +21,7 @@ export async function GET() {
     const authz = await requireAuthenticated();
     if (!authz.ok) return emptyCart();
 
-    const { data, error } = await authz.supabase
+    const primary = await authz.supabase
       .from("cart_items")
       .select(`
         id,
@@ -39,6 +38,8 @@ export async function GET() {
           stock_unit,
           image_url,
           expiry_date,
+          date_type,
+          deleted_at,
           demand_level,
           price_floor,
           created_at
@@ -46,15 +47,90 @@ export async function GET() {
       `)
       .eq("user_id", authz.user.id);
 
-    if (error) {
-      console.error("Cart fetch error:", error.message, error.code, error.details, error.hint);
-      return emptyCart();
+    let rows: ServerCartRow[] = [];
+    if (primary.error) {
+      const legacy = await authz.supabase
+        .from("cart_items")
+        .select(`
+          id,
+          product_id,
+          quantity,
+          products (
+            id,
+            name,
+            description,
+            category,
+            original_price,
+            discounted_price,
+            stock,
+            stock_unit,
+            image_url,
+            expiry_date,
+            demand_level,
+            price_floor,
+            created_at
+          )
+        `)
+        .eq("user_id", authz.user.id);
+
+      if (legacy.error) {
+        console.error("Cart fetch error:", legacy.error.message);
+        return emptyCart();
+      }
+      rows = ((legacy.data ?? []) as unknown as ServerCartRow[]).map((row) => ({
+        ...row,
+        products: Array.isArray(row.products) ? (row.products[0] ?? null) : row.products,
+      }));
+    } else {
+      rows = ((primary.data ?? []) as unknown as ServerCartRow[]).map((row) => ({
+        ...row,
+        products: Array.isArray(row.products) ? (row.products[0] ?? null) : row.products,
+      }));
     }
 
-    return NextResponse.json(Array.isArray(data) ? data : []);
+    const validRows: ServerCartRow[] = [];
+    const zombieIds: string[] = [];
+
+    for (const row of rows) {
+      const check = isServerCartRowSellable(row);
+      if (check.sellable && check.clampedQuantity) {
+        validRows.push({
+          ...row,
+          quantity: check.clampedQuantity,
+        });
+      } else if (row.id) {
+        zombieIds.push(row.id);
+      }
+    }
+
+    // Auto-prune expired, deleted, or sold-out zombie items from Postgres cart_items
+    // so they never block future checkouts with "<stale item> is not eligible for sale".
+    if (zombieIds.length > 0) {
+      await authz.supabase
+        .from("cart_items")
+        .delete()
+        .in("id", zombieIds)
+        .eq("user_id", authz.user.id);
+    }
+
+    return NextResponse.json(validRows);
   } catch (error) {
     console.error("Unexpected cart fetch error:", error);
     return emptyCart();
+  }
+}
+
+export async function DELETE() {
+  try {
+    const authz = await requireAuthenticated();
+    if (!authz.ok) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
+    await authz.supabase.from("cart_items").delete().eq("user_id", authz.user.id);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Unexpected cart clear error:", error);
+    return NextResponse.json({ error: "Unable to clear cart" }, { status: 500 });
   }
 }
 
@@ -70,9 +146,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
-    const productId = typeof (body as { product_id?: unknown }).product_id === "string"
-      ? (body as { product_id: string }).product_id.trim()
-      : "";
+    const productId =
+      typeof (body as { product_id?: unknown }).product_id === "string"
+        ? (body as { product_id: string }).product_id.trim()
+        : "";
     const quantity = Number((body as { quantity?: unknown }).quantity);
 
     if (!productId || !Number.isFinite(quantity) || quantity <= 0) {
@@ -93,6 +170,7 @@ export async function POST(request: NextRequest) {
       expiry_date?: string | null;
       date_type?: string | null;
     } | null = null;
+
     const withDeleted = await authz.supabase
       .from("products")
       .select("id, stock, stock_unit, deleted_at, name, description, category, expiry_date, date_type")
@@ -122,13 +200,15 @@ export async function POST(request: NextRequest) {
     if (unit === "piece" && !Number.isInteger(normalizedQuantity)) {
       return NextResponse.json({ error: "Piece quantities must be whole numbers" }, { status: 400 });
     }
-    if (!assessExpiryTransparency({
-      name: product.name,
-      description: product.description,
-      category: product.category,
-      expiry_date: product.expiry_date,
-      date_type: product.date_type,
-    }).isPurchasable) {
+    if (
+      !assessExpiryTransparency({
+        name: product.name,
+        description: product.description,
+        category: product.category,
+        expiry_date: product.expiry_date,
+        date_type: product.date_type,
+      }).isPurchasable
+    ) {
       return NextResponse.json({ error: "This product is not eligible for sale" }, { status: 400 });
     }
     if (Number(product.stock) < normalizedQuantity) {

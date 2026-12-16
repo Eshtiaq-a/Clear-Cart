@@ -104,6 +104,10 @@ export default function CheckoutPage() {
           delivery_name: deliveryName,
           delivery_phone: deliveryPhone,
           delivery_address: effectiveAddress,
+          expected_items: totals.lines.map(({ product, quantity }) => ({
+            product_id: product.id,
+            quantity,
+          })),
         }),
       });
       if (!response.ok) {

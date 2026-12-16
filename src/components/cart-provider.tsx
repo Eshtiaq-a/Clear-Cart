@@ -18,7 +18,7 @@ type CartContextValue = {
   cartError: string;
   updateQuantity: (id: string, quantity: number) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
-  clearCart: () => void;
+  clearCart: (options?: { syncServer?: boolean }) => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -43,7 +43,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let active = true;
     async function loadServerCart() {
       try {
-        const response = await fetch("/api/cart");
+        const response = await fetch("/api/cart", { cache: "no-store" });
         if (!response.ok) return;
         const payload = await response.json();
         if (!Array.isArray(payload)) return;
@@ -59,8 +59,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
             original_price: number | null;
             discounted_price: number | null;
             stock: number | null;
+            stock_unit?: string | null;
             image_url: string | null;
             expiry_date?: string | null;
+            date_type?: string | null;
             demand_level?: "low" | "medium" | "high" | null;
             price_floor?: number | null;
             created_at?: string | null;
@@ -71,6 +73,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const source = row.products;
           if (!source) return [];
           const product = mapProductRow(source);
+          if (product.status === "sold-out" || product.remainingStock <= 0) return [];
           return [{
             id: product.id,
             cartItemId: row.id,
@@ -84,8 +87,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         console.error("Cart API load error:", error);
       }
     }
-    loadServerCart();
-    return () => { active = false; };
+    void loadServerCart();
+    const onAuthReload = () => {
+      void loadServerCart();
+    };
+    window.addEventListener("clearcart:auth-changed", onAuthReload);
+    return () => {
+      active = false;
+      window.removeEventListener("clearcart:auth-changed", onAuthReload);
+    };
   }, []);
 
   function commit(next: CartItem[]) {
@@ -140,7 +150,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const current = getCart().find((item) => item.id === id);
       if (!current?.product) throw new Error("This product is no longer available.");
-      const safeQuantity = Math.max(1, Math.min(current.product.remainingStock, Math.floor(quantity)));
+      const unit = current.product.stock_unit ?? current.product.stockUnit;
+      const safeQuantity =
+        unit === "kg"
+          ? Math.min(current.product.remainingStock, Math.round(Math.max(0.01, quantity) * 100) / 100)
+          : Math.max(1, Math.min(Math.floor(current.product.remainingStock), Math.floor(quantity)));
       if (current.cartItemId) {
         const response = await fetch(`/api/cart/${current.cartItemId}`, {
           method: "PATCH",
@@ -176,8 +190,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function clearCart() {
+  function clearCart(options?: { syncServer?: boolean }) {
     commit([]);
+    if (options?.syncServer) {
+      void fetch("/api/cart", { method: "DELETE" }).catch(() => {});
+    }
   }
 
   const value = {
