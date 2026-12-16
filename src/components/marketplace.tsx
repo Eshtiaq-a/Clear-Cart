@@ -12,7 +12,14 @@ import { localizedProductName, type DisplayCurrency } from "@/lib/i18n";
 import { marketplaceCategories } from "@/data/categories";
 import { Badge, Card, Icon } from "./ui";
 import { ExpiryCountdown } from "./expiry-countdown";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  allocateFreshAuthSlot,
+  type AuthSlot,
+  getClientAuthSlot,
+  isCurrentSlotSharedWithAnotherTab,
+  withAuthSlotQuery,
+} from "@/lib/auth-tab-slot";
+import { createSupabaseBrowserClient, resetSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatStockAvailability, normalizeStockUnit } from "@/lib/stock-unit";
 
 export function ProductCard({ product, onWishlistChange }: { product: Product; onWishlistChange?: (saved: boolean) => void }) {
@@ -178,8 +185,8 @@ type HeaderUserState = {
   at: number;
 };
 
-/** Survives client-side route changes so the header never refetches or flashes logged-out. */
-let headerUserCache: HeaderUserState | null = null;
+/** Survives client-side route changes per tab slot so the header never flashes logged-out. */
+const headerUserCacheBySlot = new Map<AuthSlot, HeaderUserState>();
 const HEADER_CACHE_TTL_MS = 120_000;
 
 export function SiteHeader() {
@@ -187,17 +194,35 @@ export function SiteHeader() {
   const router = useRouter();
   const { itemCount } = useCart();
   const { locale, toggleLocale, tr } = useLocale();
-  const [userName, setUserName] = useState(() => headerUserCache?.userName ?? "");
-  const [userEmail, setUserEmail] = useState(() => headerUserCache?.userEmail ?? "");
-  const [isSeller, setIsSeller] = useState(() => headerUserCache?.isSeller ?? false);
-  const [isAdmin, setIsAdmin] = useState(() => headerUserCache?.isAdmin ?? false);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(() => headerUserCache?.isSuperAdmin ?? false);
+  const initialCached =
+    typeof window !== "undefined" ? headerUserCacheBySlot.get(getClientAuthSlot()) : undefined;
+  const [userName, setUserName] = useState(() => initialCached?.userName ?? "");
+  const [userEmail, setUserEmail] = useState(() => initialCached?.userEmail ?? "");
+  const [isSeller, setIsSeller] = useState(() => initialCached?.isSeller ?? false);
+  const [isAdmin, setIsAdmin] = useState(() => initialCached?.isAdmin ?? false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(() => initialCached?.isSuperAdmin ?? false);
+  const [tabSlot, setTabSlot] = useState<AuthSlot>(() =>
+    typeof window !== "undefined" ? getClientAuthSlot() : "default",
+  );
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
+    let activeSubscription: { unsubscribe: () => void } | null = null;
 
-    async function loadUser() {
+    async function loadUser(force = false) {
+      const slot = getClientAuthSlot();
+      setTabSlot(slot);
+      const cached = headerUserCacheBySlot.get(slot);
+      if (!force && cached && Date.now() - cached.at < HEADER_CACHE_TTL_MS) {
+        setUserName(cached.userName);
+        setUserEmail(cached.userEmail);
+        setIsSeller(cached.isSeller);
+        setIsAdmin(cached.isAdmin);
+        setIsSuperAdmin(cached.isSuperAdmin);
+        return;
+      }
+
+      const supabase = createSupabaseBrowserClient(slot);
       const { data: { user } } = await supabase.auth.getUser();
       setUserEmail(user?.email ?? "");
 
@@ -206,14 +231,14 @@ export function SiteHeader() {
         setIsSeller(false);
         setIsAdmin(false);
         setIsSuperAdmin(false);
-        headerUserCache = {
+        headerUserCacheBySlot.set(slot, {
           userName: "",
           userEmail: "",
           isSeller: false,
           isAdmin: false,
           isSuperAdmin: false,
           at: Date.now(),
-        };
+        });
         return;
       }
 
@@ -244,69 +269,114 @@ export function SiteHeader() {
       setIsAdmin(admin);
       setIsSuperAdmin(admin && role === "super_admin");
       setUserName(resolvedName);
-      headerUserCache = {
+      headerUserCacheBySlot.set(slot, {
         userName: resolvedName,
         userEmail: user.email ?? "",
         isSeller: profile?.is_seller === true,
         isAdmin: admin,
         isSuperAdmin: admin && role === "super_admin",
         at: Date.now(),
-      };
+      });
     }
 
-    const cacheFresh =
-      headerUserCache !== null && Date.now() - headerUserCache.at < HEADER_CACHE_TTL_MS;
-    if (!cacheFresh) void loadUser();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "INITIAL_SESSION" && cacheFresh) return;
-      headerUserCache = null;
-      window.setTimeout(() => {
-        void loadUser();
-      }, 0);
-    });
+    function bindAuthListener() {
+      activeSubscription?.unsubscribe();
+      const slot = getClientAuthSlot();
+      const supabase = createSupabaseBrowserClient(slot);
+      const cached = headerUserCacheBySlot.get(slot);
+      const cacheFresh = Boolean(cached && Date.now() - cached.at < HEADER_CACHE_TTL_MS);
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "INITIAL_SESSION" && cacheFresh) return;
+        headerUserCacheBySlot.delete(getClientAuthSlot());
+        window.setTimeout(() => {
+          void loadUser(true);
+        }, 0);
+      });
+      activeSubscription = subscription;
+    }
+
+    void loadUser(false);
+    bindAuthListener();
+
+    function onSlotOrAuthChange() {
+      headerUserCacheBySlot.delete(getClientAuthSlot());
+      bindAuthListener();
+      void loadUser(true);
+    }
 
     function refreshOnFocus() {
-      if (!document.hidden) void loadUser();
+      if (!document.hidden) void loadUser(true);
     }
+    window.addEventListener("clearcart:auth-slot-changed", onSlotOrAuthChange);
+    window.addEventListener("clearcart:auth-changed", onSlotOrAuthChange);
     window.addEventListener("focus", refreshOnFocus);
     document.addEventListener("visibilitychange", refreshOnFocus);
 
     return () => {
-      subscription.unsubscribe();
+      activeSubscription?.unsubscribe();
+      window.removeEventListener("clearcart:auth-slot-changed", onSlotOrAuthChange);
+      window.removeEventListener("clearcart:auth-changed", onSlotOrAuthChange);
       window.removeEventListener("focus", refreshOnFocus);
       document.removeEventListener("visibilitychange", refreshOnFocus);
     };
   }, []);
 
   async function handleLogout() {
-    const supabase = createSupabaseBrowserClient();
-    const { error } = await supabase.auth.signOut();
-    headerUserCache = null;
+    const currentSlot = getClientAuthSlot();
+    if (isCurrentSlotSharedWithAnotherTab()) {
+      const fresh = allocateFreshAuthSlot();
+      headerUserCacheBySlot.delete(fresh);
+      setAccountMenuOpen(false);
+      router.replace(withAuthSlotQuery("/", fresh));
+      router.refresh();
+      return;
+    }
+
+    const supabase = createSupabaseBrowserClient(currentSlot);
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    headerUserCacheBySlot.delete(currentSlot);
+    resetSupabaseBrowserClient(currentSlot);
     if (error) {
       console.error("Supabase logout error:", error);
       return;
     }
+    window.dispatchEvent(new Event("clearcart:auth-changed"));
     setAccountMenuOpen(false);
-    router.replace("/");
+    router.replace(withAuthSlotQuery("/", currentSlot));
     router.refresh();
   }
 
   async function handleSwitchAccount() {
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    const currentSlot = getClientAuthSlot();
+    let targetSlot = currentSlot;
+    if (isCurrentSlotSharedWithAnotherTab()) {
+      targetSlot = allocateFreshAuthSlot();
+      headerUserCacheBySlot.delete(targetSlot);
+    } else {
+      const supabase = createSupabaseBrowserClient(currentSlot);
+      await supabase.auth.signOut({ scope: "local" });
+      headerUserCacheBySlot.delete(currentSlot);
+      resetSupabaseBrowserClient(currentSlot);
+      window.dispatchEvent(new Event("clearcart:auth-changed"));
+    }
     setAccountMenuOpen(false);
-    router.replace("/login");
+    router.replace(withAuthSlotQuery("/login", targetSlot));
     router.refresh();
+  }
+
+  function handleOpenNewAccountTab() {
+    setAccountMenuOpen(false);
+    window.open("/login?acct=new", "_blank", "noopener");
   }
 
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" href="/" aria-label="Clear Cart home">Clear <span>Cart</span></Link>
+        <Link className="brand" href={withAuthSlotQuery("/", tabSlot)} aria-label="Clear Cart home">Clear <span>Cart</span></Link>
         <nav className="desktop-nav" aria-label="Primary navigation">
-          <Link className={pathname === "/" ? "active" : ""} href="/">{tr("navShop")}</Link>
-          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href="/search">{tr("navBrowse")}</Link>
-          <Link className={pathname.startsWith("/seller") ? "active" : ""} href="/seller">
+          <Link className={pathname === "/" ? "active" : ""} href={withAuthSlotQuery("/", tabSlot)}>{tr("navShop")}</Link>
+          <Link className={pathname.startsWith("/search") || pathname.startsWith("/category") ? "active" : ""} href={withAuthSlotQuery("/search", tabSlot)}>{tr("navBrowse")}</Link>
+          <Link className={pathname.startsWith("/seller") ? "active" : ""} href={withAuthSlotQuery("/seller", tabSlot)}>
             {isSeller ? tr("navSell") : tr("navSellWithUs")}
           </Link>
         </nav>
@@ -355,23 +425,29 @@ export function SiteHeader() {
               </button>
               {accountMenuOpen && (
                 <div className="account-dropdown" role="menu">
-                  <span>{userEmail}</span>
-                  <Link href="/account" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("account")}</Link>
-                  <Link href="/account/orders" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("orders")}</Link>
-                  <Link href="/account/impact" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("myImpact")}</Link>
+                  <span>
+                    {userEmail}
+                    {tabSlot !== "default" ? ` · Tab ${tabSlot.replace("slot", "#")}` : ""}
+                  </span>
+                  <Link href={withAuthSlotQuery("/account", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("account")}</Link>
+                  <Link href={withAuthSlotQuery("/account/orders", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("orders")}</Link>
+                  <Link href={withAuthSlotQuery("/account/impact", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("myImpact")}</Link>
                   {isSeller && (
-                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("sellerDashboard")}</Link>
+                    <Link href={withAuthSlotQuery("/seller", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("sellerDashboard")}</Link>
                   )}
                   {!isSeller && (
-                    <Link href="/seller" role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("applyToSell")}</Link>
+                    <Link href={withAuthSlotQuery("/seller", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>{tr("applyToSell")}</Link>
                   )}
                   {isAdmin && (
-                    <Link href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                    <Link href={withAuthSlotQuery("/admin", tabSlot)} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                       {isSuperAdmin ? "Super admin" : "Admin"}
                     </Link>
                   )}
+                  <button type="button" role="menuitem" onClick={handleOpenNewAccountTab}>
+                    + Open another account tab
+                  </button>
                   <button type="button" role="menuitem" onClick={handleSwitchAccount}>
-                    {tr("switchAccount")}
+                    {tr("switchAccount")} (this tab)
                   </button>
                   <button type="button" role="menuitem" onClick={handleLogout}>{tr("logOut")}</button>
                 </div>

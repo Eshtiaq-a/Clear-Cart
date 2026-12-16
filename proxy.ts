@@ -1,31 +1,66 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  AUTH_SLOT_HEADER,
+  AUTH_SLOT_QUERY_PARAM,
+  cookieNameForAuthSlot,
+  normalizeAuthSlot,
+  withAuthSlotQuery,
+} from "@/lib/auth-tab-slot";
 import { getPublicSupabaseConfig } from "@/lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const rawSlot =
+    request.headers.get(AUTH_SLOT_HEADER) ??
+    request.nextUrl.searchParams.get(AUTH_SLOT_QUERY_PARAM);
+  const slot = normalizeAuthSlot(rawSlot);
+  const customCookieName = cookieNameForAuthSlot(slot);
+
+  const requestHeaders = new Headers(request.headers);
+  if (slot !== "default") {
+    requestHeaders.set(AUTH_SLOT_HEADER, slot);
+  }
+
+  let response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
   const { url, anonKey } = getPublicSupabaseConfig();
 
   const supabase = createServerClient(url, anonKey, {
+    ...(customCookieName ? { cookieOptions: { name: customCookieName } } : {}),
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        response = NextResponse.next({
+          request: { headers: requestHeaders },
+        });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options),
+        );
       },
     },
   });
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const pathname = request.nextUrl.pathname;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  // /orders/* does its own page-level redirect, so just forward x-cc-auth-slot & refreshed cookies
+  if (pathname.startsWith("/orders")) {
+    return response;
   }
 
-  const pathname = request.nextUrl.pathname;
+  if (!user) {
+    const loginPath = withAuthSlotQuery(
+      `/login?next=${encodeURIComponent(pathname)}`,
+      slot,
+    );
+    return NextResponse.redirect(new URL(loginPath, request.url));
+  }
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -39,28 +74,26 @@ export async function proxy(request: NextRequest) {
       : "active";
 
   if (status === "banned") {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL(withAuthSlotQuery("/login", slot), request.url));
   }
 
   if (status === "suspended" && !pathname.startsWith("/account")) {
-    // Suspended accounts may view their account area; block checkout/seller/admin.
     if (
       pathname.startsWith("/checkout") ||
       pathname.startsWith("/seller") ||
       pathname.startsWith("/admin")
     ) {
-      return NextResponse.redirect(new URL("/account", request.url));
+      return NextResponse.redirect(new URL(withAuthSlotQuery("/account", slot), request.url));
     }
   }
 
   if (pathname.startsWith("/admin")) {
     if (profile?.is_admin !== true) {
-      return NextResponse.redirect(new URL("/account", request.url));
+      return NextResponse.redirect(new URL(withAuthSlotQuery("/account", slot), request.url));
     }
   }
 
   if (pathname.startsWith("/seller")) {
-    // Non-sellers may visit /seller to apply; product APIs remain server-guarded.
     return response;
   }
 
@@ -68,7 +101,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Include exact roots — `/checkout/:path*` alone does not match `/checkout` in this runtime.
   matcher: [
     "/account",
     "/account/:path*",
@@ -78,5 +110,7 @@ export const config = {
     "/checkout/:path*",
     "/admin",
     "/admin/:path*",
+    "/orders",
+    "/orders/:path*",
   ],
 };

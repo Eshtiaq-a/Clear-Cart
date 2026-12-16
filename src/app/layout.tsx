@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
 import { AiChatbot } from "@/components/ai-chatbot";
+import { AuthTabBridge } from "@/components/auth-tab-bridge";
 import { CartProvider } from "@/components/cart-provider";
 import { LocaleProvider } from "@/components/locale-provider";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${dmSans.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <AuthTabBridge />
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>

@@ -3908,3 +3908,34 @@ input:focus-visible {
   display: grid;
   gap: 12px;
 }
+
+/* ---- Multi-tab Account Isolation Controls ---- */
+.auth-tab-banner {
+  background: var(--mint);
+  border: 1px solid #8ac5a8;
+  border-radius: 10px;
+  display: grid;
+  font-size: 0.88rem;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+.auth-tab-banner span {
+  color: var(--muted);
+}
+.auth-isolation-toggle {
+  align-items: flex-start !important;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex !important;
+  flex-direction: row !important;
+  font-size: 0.86rem;
+  gap: 8px !important;
+  padding: 8px 10px;
+}
+.auth-isolation-toggle input[type="checkbox"] {
+  margin-top: 2px;
+  width: auto !important;
+}

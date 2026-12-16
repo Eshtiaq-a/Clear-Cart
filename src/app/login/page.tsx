@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  allocateFreshAuthSlot,
+  AUTH_SLOT_QUERY_PARAM,
+  getClientAuthSlot,
+  isCurrentSlotSharedWithAnotherTab,
+  withAuthSlotQuery,
+} from "@/lib/auth-tab-slot";
 import { safeAppPath } from "@/lib/safe-redirect";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function LoginForm() {
   const router = useRouter();
@@ -13,6 +20,32 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [existingEmail, setExistingEmail] = useState("");
+  const [isolateThisTab, setIsolateThisTab] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        if (searchParams.get(AUTH_SLOT_QUERY_PARAM) === "new") {
+          allocateFreshAuthSlot();
+        }
+        const supabase = createSupabaseBrowserClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!cancelled && user?.email) {
+          setExistingEmail(user.email);
+          setIsolateThisTab(true);
+        }
+      } catch {
+        // Non-fatal
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -20,7 +53,18 @@ function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      const supabase = createSupabaseBrowserClient();
+      let targetSlot = getClientAuthSlot();
+      const shouldAllocateFresh =
+        isolateThisTab &&
+        (Boolean(existingEmail) ||
+          isCurrentSlotSharedWithAnotherTab() ||
+          searchParams.get(AUTH_SLOT_QUERY_PARAM) === "new");
+
+      if (shouldAllocateFresh) {
+        targetSlot = allocateFreshAuthSlot();
+      }
+
+      const supabase = createSupabaseBrowserClient(targetSlot);
       const { error: loginError } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -32,7 +76,12 @@ function LoginForm() {
         return;
       }
 
-      router.replace(safeAppPath(searchParams.get("next")));
+      window.dispatchEvent(new Event("clearcart:auth-changed"));
+      const destination = withAuthSlotQuery(
+        safeAppPath(searchParams.get("next")),
+        targetSlot,
+      );
+      router.replace(destination);
       router.refresh();
     } catch (caughtError) {
       console.error("Unexpected login error:", caughtError);
@@ -51,6 +100,16 @@ function LoginForm() {
       <p className="eyebrow">Account</p>
       <h1>Log in</h1>
       <p className="auth-description">Access your cart, orders, and seller tools.</p>
+
+      {existingEmail && (
+        <div className="auth-tab-banner" role="status">
+          <strong>Active session detected ({existingEmail})</strong>
+          <span>
+            Logging in below will keep this tab isolated by default so your other open tabs stay signed in.
+          </span>
+        </div>
+      )}
+
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>
           Email
@@ -72,6 +131,18 @@ function LoginForm() {
             autoComplete="current-password"
           />
         </label>
+
+        <label className="auth-isolation-toggle">
+          <input
+            type="checkbox"
+            checked={isolateThisTab}
+            onChange={(event) => setIsolateThisTab(event.target.checked)}
+          />
+          <span>
+            Isolate this login to this tab (keep other accounts signed in across other tabs)
+          </span>
+        </label>
+
         <p className="auth-forgot-link">
           <Link href="/forgot-password">Forgot password?</Link>
         </p>
@@ -81,9 +152,8 @@ function LoginForm() {
         </button>
       </form>
       <p className="auth-note">
-        Using two accounts at once? Browsers share login cookies across tabs, so a new login
-        updates the account in every tab. For simultaneous accounts, use separate browser
-        profiles.
+        Multi-account tabs enabled: You can log into separate Buyer, Seller, and Admin accounts
+        simultaneously in different tabs of the same browser.
       </p>
       <p className="auth-switch">
         Don&apos;t have an account? <Link href="/signup">Create a new account</Link>

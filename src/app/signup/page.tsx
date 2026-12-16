@@ -3,6 +3,12 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  allocateFreshAuthSlot,
+  getClientAuthSlot,
+  isCurrentSlotSharedWithAnotherTab,
+  withAuthSlotQuery,
+} from "@/lib/auth-tab-slot";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { normalizeReferralCode } from "@/lib/referrals";
 
@@ -28,7 +34,12 @@ export default function SignupPage() {
     setIsSubmitting(true);
 
     try {
-      const supabase = createSupabaseBrowserClient();
+      let targetSlot = getClientAuthSlot();
+      const existingCheck = await createSupabaseBrowserClient(targetSlot).auth.getUser();
+      if (existingCheck.data.user || isCurrentSlotSharedWithAnotherTab()) {
+        targetSlot = allocateFreshAuthSlot();
+      }
+      const supabase = createSupabaseBrowserClient(targetSlot);
       const { data, error: signupError } = await supabase.auth.signUp({
         email,
         password,
@@ -76,7 +87,8 @@ export default function SignupPage() {
         });
       }
 
-      router.replace("/");
+      window.dispatchEvent(new Event("clearcart:auth-changed"));
+      router.replace(withAuthSlotQuery("/", targetSlot));
       router.refresh();
     } catch (caughtError) {
       console.error("Unexpected signup error:", caughtError);
